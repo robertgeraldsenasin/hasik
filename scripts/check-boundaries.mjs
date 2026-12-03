@@ -3,7 +3,8 @@
  * Enforces the module boundaries in docs/guide/03-architecture-tour.md:
  *
  *   engine    imports nothing from the repo and has no runtime dependencies
- *   bots      -> engine
+ *   tablebase -> engine
+ *   bots      -> engine, tablebase
  *   rating    (nothing)          sprt -> (nothing)
  *   protocol  (nothing in the repo; zod only)
  *   arena     -> engine, bots, rating, sprt
@@ -20,7 +21,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWED = {
   'packages/engine': { repo: [], external: [] },
-  'packages/bots': { repo: ['engine'], external: [] },
+  'packages/tablebase': { repo: ['engine'], external: [] },
+  'packages/bots': { repo: ['engine', 'tablebase'], external: [] },
   'packages/rating': { repo: [], external: [] },
   'packages/sprt': { repo: [], external: [] },
   'packages/protocol': { repo: [], external: ['zod'] },

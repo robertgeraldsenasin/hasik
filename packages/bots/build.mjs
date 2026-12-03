@@ -1,4 +1,4 @@
-// Bundles @hasik/bots (with @hasik/engine inlined) into one self-contained ES module.
+// Bundles @hasik/bots (with @hasik/engine and @hasik/tablebase inlined) into one self-contained ES module.
 // Why: the SPRT strength gate loads two versions of the bots side by side (main vs
 // the pull request). A single-file bundle per version avoids any module-resolution
 // mix-ups between the two copies.

@@ -1,0 +1,20 @@
+{
+  "name": "@hasik/tablebase",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Retrograde-analysis endgame tablebase: perfect play once few shells are left on the board.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "gen": "tsx bin/generate.ts"
+  },
+  "dependencies": {
+    "@hasik/engine": "workspace:*"
+  }
+}

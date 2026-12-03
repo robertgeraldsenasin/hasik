@@ -36,6 +36,7 @@
     "@hasik/arena": "workspace:*",
     "@hasik/bots": "workspace:*",
     "@hasik/engine": "workspace:*",
+    "@hasik/tablebase": "workspace:*",
     "@types/node": "^22.19.0",
     "@vitest/coverage-v8": "^5.0.5",
     "esbuild": "^0.28.2",

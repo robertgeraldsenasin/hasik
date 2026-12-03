@@ -11,13 +11,14 @@ as the code changes.
 hasik/
 ├─ packages/
 │  ├─ engine/     rules, PRNG, Zobrist, perft          imports: nothing
-│  ├─ bots/       random, greedy, minimax, MCTS        imports: engine
+│  ├─ tablebase/  retrograde endgame tablebase         imports: engine
+│  ├─ bots/       random, greedy, minimax, MCTS        imports: engine, tablebase
 │  ├─ rating/     Glicko-2                             imports: nothing
 │  ├─ sprt/       SPRT, Elo estimates                  imports: nothing
 │  ├─ arena/      games, pairs, worker pool, CLI       imports: engine, bots, rating, sprt
 │  └─ protocol/   worker messages, WebSocket schemas   imports: zod
 ├─ apps/web/      Vite app: board, worker, pages       imports: engine, bots, protocol
-├─ tools/         openings generator, bench, ablation
+├─ tools/         openings generator, bench, ablation, tablebase stats
 ├─ scripts/       boundaries, README tables, GitHub setup, CI helpers
 ├─ results/       committed match and benchmark outputs (source of every README number)
 └─ docs/          spec (original pack), decisions (ADRs), guide (you are here)
@@ -61,25 +62,26 @@ Since the play-experience update (ADR-0009):
 
 ## The algorithms, and what to be able to explain
 
-| Algorithm              | File and function                            | Be ready to explain                                                                                                    |
-| ---------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Sowing, relay, capture | `engine/src/core/move.ts` `sow()`            | The four outcomes of the last shell, in order; why the opponent's store is skipped via `NEXT`                          |
-| Incremental Zobrist    | end of `sow()`; `core/zobrist.ts`            | XOR out the old count, XOR in the new; flip the side key only when the mover changes                                   |
-| Perft                  | `core/perft.ts`                              | Depth counts plies, so an extra-turn move still costs one depth                                                        |
-| PRNG                   | `engine/src/prng.ts`                         | Why seeded; xoshiro128** in 32-bit math; rejection sampling in `int()`                                                 |
-| Negamax + extra turns  | `bots/src/search/minimax.ts` `negamax()`     | `sameSide ? search(child) : -search(child, -beta, -alpha)`                                                             |
-| Iterative deepening    | `MinimaxSearch.search()`                     | Depth 1 always completes; soft limit = don't start a depth with less than half the budget left                         |
-| Transposition table    | `bots/src/search/tt.ts`                      | Bound flags (exact/lower/upper) and why they're needed; two-tier replacement; generations                              |
-| Move ordering          | `orderMoves()`                               | TT move → extra turn → capture → killers → history; ordering is what makes pruning effective (10.8× → 47× fewer nodes) |
-| Evaluation             | `search/eval.ts`                             | Terms and weights; the direct-landing approximation; why terminal scores are ±100,000 + margin                         |
-| MCTS (UCT)             | `search/mcts.ts` `mctsSearch()`              | Selection, expansion, simulation, backpropagation; crediting `mover` so extra turns work                               |
-| Glicko-2               | `rating/src/glicko2.ts` `updateRating()`     | Steps 1-8 of Glickman's paper; what RD and volatility mean; why better than Elo for bots                               |
-| SPRT                   | `sprt/src/math.ts`                           | H0/H1, bounds `ln(β/(1−α))`, the LLR formula; trinomial vs pentanomial; why pairs                                      |
-| Game pairs, Elo CI     | `arena/src/game.ts` `playPair()`, `stats.ts` | Why colours are swapped; Elo from score; the 95% interval                                                              |
+| Algorithm              | File and function                                                 | Be ready to explain                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Sowing, relay, capture | `engine/src/core/move.ts` `sow()`                                 | The four outcomes of the last shell, in order; why the opponent's store is skipped via `NEXT`                          |
+| Incremental Zobrist    | end of `sow()`; `core/zobrist.ts`                                 | XOR out the old count, XOR in the new; flip the side key only when the mover changes                                   |
+| Perft                  | `core/perft.ts`                                                   | Depth counts plies, so an extra-turn move still costs one depth                                                        |
+| PRNG                   | `engine/src/prng.ts`                                              | Why seeded; xoshiro128\*\* in 32-bit math; rejection sampling in `int()`                                               |
+| Negamax + extra turns  | `bots/src/search/minimax.ts` `negamax()`                          | `sameSide ? search(child) : -search(child, -beta, -alpha)`                                                             |
+| Iterative deepening    | `MinimaxSearch.search()`                                          | Depth 1 always completes; soft limit = don't start a depth with less than half the budget left                         |
+| Transposition table    | `bots/src/search/tt.ts`                                           | Bound flags (exact/lower/upper) and why they're needed; two-tier replacement; generations                              |
+| Move ordering          | `orderMoves()`                                                    | TT move → extra turn → capture → killers → history; ordering is what makes pruning effective (10.8× → 47× fewer nodes) |
+| Evaluation             | `search/eval.ts`                                                  | Terms and weights; the direct-landing approximation; why terminal scores are ±100,000 + margin                         |
+| Endgame tablebase      | `tablebase/src/tablebase.ts` `generateTablebase()`, `indexing.ts` | Why stores don't matter; stars-and-bars ranking; layers by shells left; why same-layer cycles can't happen (ADR-0009)  |
+| MCTS (UCT)             | `search/mcts.ts` `mctsSearch()`                                   | Selection, expansion, simulation, backpropagation; crediting `mover` so extra turns work                               |
+| Glicko-2               | `rating/src/glicko2.ts` `updateRating()`                          | Steps 1-8 of Glickman's paper; what RD and volatility mean; why better than Elo for bots                               |
+| SPRT                   | `sprt/src/math.ts`                                                | H0/H1, bounds `ln(β/(1−α))`, the LLR formula; trinomial vs pentanomial; why pairs                                      |
+| Game pairs, Elo CI     | `arena/src/game.ts` `playPair()`, `stats.ts`                      | Why colours are swapped; Elo from score; the 95% interval                                                              |
 
 ## Determinism, everywhere
 
-- No clock or `Math.random` in engine, bots, rating, sprt (ESLint).
+- No clock or `Math.random` in engine, tablebase, bots, rating, sprt (ESLint).
 - All randomness from `createRng(seed)`; every game records its seed; per-move seeds
   come from `deriveSeed(gameSeed, ply)`.
 - The TT is logically cleared each move, so a position + limits always yields the same move.

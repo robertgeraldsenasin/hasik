@@ -29,7 +29,8 @@
     "e2e": "pnpm --filter @hasik/web test:e2e",
     "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm boundaries && pnpm readme:tables --check && pnpm test",
     "ablation": "tsx tools/bench/ablation.ts",
-    "move-lengths": "tsx tools/bench/move-lengths.ts"
+    "move-lengths": "tsx tools/bench/move-lengths.ts",
+    "tablebase": "tsx tools/tablebase/generate.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

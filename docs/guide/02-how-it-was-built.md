@@ -169,3 +169,34 @@ answer with the alternatives that were rejected.
 **What:** first commit authored by the repo owner, pushed to GitHub, then
 `scripts/setup-github.sh` for labels, Pages and branch protection (guide 04), and a
 Google Drive folder for everything that isn't code (guide 07).
+
+## Milestone 2, step 1: The endgame tablebase (`packages/tablebase`)
+
+**What:** every position with up to N shells on the board, solved once, then looked
+up by the search instead of searched. `indexing.ts` ranks a layout of the 14 houses
+with the combinatorial number system. `tablebase.ts` generates the table layer by
+layer, ascending in shells on the board, and answers probes. `MinimaxSearch` takes
+it as the `tablebase` option, and bot specs switch it on with `tb=N`.
+`pnpm tablebase` measures generation time and the nodes it saves.
+
+**Why stores are left out:** they never change what a move does, so storing a
+value per house layout (and side to move) is enough. The value is "shells I will
+still bank minus shells you will still bank". Adding the current store difference
+turns it into the final margin. That divides the state space by every possible
+store split.
+
+**Why the engine's `applyMove` generates the table:** a second, faster
+implementation of sowing could quietly disagree with the real rules. Generation
+takes 0.5 s for N = 8, so speed is not worth that risk.
+
+**How it was checked:** against a brute-force solver that plays every line out
+from A's fixed point of view (no negation, no stores trick), and against minimax
+searched to the end of the game ("tablebase value = full search"). Golden counts
+and a checksum pin the N = 6 table, like perft.
+
+**What was found:** the spec expects same-layer cycles, but none can occur. A move
+that banks nothing only pushes the mover's own shells toward their store
+(ADR-0009). Six rule variants are tested for it.
+
+**Result:** +16 Elo (+7 to +25) at N = 8 against the same search without it, 200
+game pairs at 10,000 nodes per move. [ADR-0009](../decisions/ADR-0009-endgame-tablebase.md)

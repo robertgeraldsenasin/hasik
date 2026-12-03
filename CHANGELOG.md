@@ -8,7 +8,8 @@ All notable changes are recorded here. The format follows
 
 Play experience and robustness in the web app, then a full redesign of the play page
 ([ADR-0010](docs/decisions/ADR-0010-game-ui-redesign.md), research in
-[docs/design/ui-research.md](docs/design/ui-research.md)).
+[docs/design/ui-research.md](docs/design/ui-research.md)). Milestone 2 starts with an endgame
+tablebase for the bots.
 
 ### Changed
 
@@ -40,9 +41,18 @@ Play experience and robustness in the web app, then a full redesign of the play 
 - The rules card has one sentence and one drawing per rule. Speed is a single button with
   four steps; reduced motion turns off shake, particles and ambient glow.
 - Sound: knocks for each shell, a climbing clack as a store fills, a rattle on each scoop.
+- Web level 5 (Hari) uses the N = 6 tablebase.
+- The SPRT strength gate also runs for changes under `packages/tablebase/`.
 
 ### Added
 
+- Retrograde endgame tablebase (`packages/tablebase`): perfect-hash indexing,
+  layered generation through the engine's own `applyMove`, probing, best moves and
+  per-move values. Solves all 639,540 positions with up to 8 shells in about 0.5 s.
+- Minimax probes the tablebase when given one (`tb=N` in a bot spec) and reports
+  `tbHits` and `perfect`. Worth +16 Elo (+7 to +25) at N = 8 at equal nodes.
+- `pnpm tablebase` writes `results/tablebase.json`; the README shows it.
+- ADR-0009.
 - An interactive tutorial (`#/learn`, or "Teach me" on a first visit): five one-move lessons
   on real positions, each checked against the engine in a unit test, replayable at any time.
 - `pnpm move-lengths`, which measures move and game lengths from seeded self-play and writes

@@ -24,16 +24,16 @@ constraint C5 (never cut tests, the strength gate or the README results).
 
 ## Milestone 2: depth and online play
 
-| Task                                              | Notes                                                                                                                |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Retrograde endgame tablebase (N = 6, then 8)      | `packages/tablebase`; layered value iteration with a cycle cap; probe in minimax; test tablebase value = full search |
-| Ablations with more pairs                         | 200 pairs per technique to shrink the Elo intervals                                                                  |
-| TT reuse between moves                            | Measure with SPRT at fixed time (ADR-0002 follow-up)                                                                 |
-| Hint mode (done)                                  | Every legal move searched with a fixed node budget; scores shown on the board (`apps/web/src/worker/analyze.ts`)     |
-| Fastify + WebSocket server                        | `apps/server`; validates every message with `packages/protocol`; rate limits; `/healthz`                             |
-| Postgres (Drizzle)                                | Games, moves, ratings, SPRT runs; replays                                                                            |
-| Redis + BullMQ worker                             | Scheduled tournaments; live leaderboard API                                                                          |
-| Docker images to GHCR, deploy to Fly.io or Render | Multi-stage, non-root; decide hosting in a new ADR                                                                   |
+| Task                                              | Notes                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| ~~Retrograde endgame tablebase (N = 6, then 8)~~  | Done (ADR-0009): `packages/tablebase`, probed in minimax with `tb=N`; +16 Elo at N = 8. Next: SPRT-gate it as the default |
+| Ablations with more pairs                         | 200 pairs per technique to shrink the Elo intervals                                                                       |
+| TT reuse between moves                            | Measure with SPRT at fixed time (ADR-0002 follow-up)                                                                      |
+| Hint mode (done)                                  | Every legal move searched with a fixed node budget; scores shown on the board (`apps/web/src/worker/analyze.ts`)          |
+| Fastify + WebSocket server                        | `apps/server`; validates every message with `packages/protocol`; rate limits; `/healthz`                                  |
+| Postgres (Drizzle)                                | Games, moves, ratings, SPRT runs; replays                                                                                 |
+| Redis + BullMQ worker                             | Scheduled tournaments; live leaderboard API                                                                               |
+| Docker images to GHCR, deploy to Fly.io or Render | Multi-stage, non-root; decide hosting in a new ADR                                                                        |
 
 ## Milestone 3: stretch
 

@@ -15,6 +15,7 @@
 
 - **Engine:** configurable Sungka rules (every regional difference is a flag), perft-verified move generation, incremental Zobrist hashing, zero dependencies, no I/O. It runs the same in the browser, in Node and in CI.
 - **AI:** negamax alpha-beta with iterative deepening, a two-tier transposition table, move ordering (TT move, extra turns, captures, killers, history) and an extra-turn extension; plus Monte Carlo Tree Search (UCT) as a second, independent AI.
+- **Endgame tablebase:** every position with up to 8 shells on the board solved by retrograde analysis (639,540 positions in half a second), then probed by the search for perfect play in the endgame.
 - **Ratings:** Glicko-2 leaderboard from round-robin tournaments over a committed opening book.
 - **CI strength gate:** every change to the engine plays the base branch in an SPRT match (Sequential Probability Ratio Test) and cannot merge unless it is proven not to be weaker. Stockfish's testing framework decides what ships the same way.
 - **Web app:** a 2.5D carved board on a banig mat, drawn in code with a perspective camera (or flat, one key away). Shells are scooped into a hand that floats over the board and dropped one at a time, pits bounce, captures fly to the store, and long relays speed up so no move drags (tap to skip). Bots run in a Web Worker, so the page never freezes; the bot's row shimmers while it searches and the house it picks pulses before it plays. Five levels plus MCTS, and a panel showing what the bot sees. On a phone held upright, the board turns a quarter turn so the houses are big enough to tap.
@@ -61,6 +62,26 @@ What each technique is worth in play: the full search vs the same search with on
 Engine speed: perft 1,548,418 leaves/s (depth 6, 48,263 leaves); search 783,514 nodes/s, average depth 7.6 at 200 ms and 9.2 at 1 s. Hardware: Intel(R) Xeon(R) Processor @ 2.10GHz, 2 cores, 8 GB RAM, linux 6.18.44-fc-v185, Node v22.23.4.
 <!-- results:search:end -->
 
+### Endgame tablebase
+
+<!-- results:tablebase:start -->
+Every position with at most N shells on the board, for either side to move, solved by retrograde analysis:
+
+| N | Positions | Solved | Side to move banks more / the same / fewer of the remaining shells | Generated in (warm, first run) |
+| --- | --- | --- | --- | --- |
+| 6 | 77,520 | 100.0% | 53.7% / 16.1% / 30.1% | 0.06 s, 0.07 s |
+| 8 | 639,540 | 100.0% | 57.8% / 12.5% / 29.7% | 0.51 s, 0.53 s |
+
+Exact search (every line played to the end) on random endgames just outside each table:
+
+| Table | Endgames | Nodes without the table | Nodes with it | Saving |
+| --- | --- | --- | --- | --- |
+| N = 6 | 40 with 10 shells | 32,994 | 9,495 | 3.5× fewer |
+| N = 8 | 40 with 12 shells | 164,287 | 23,987 | 6.8× fewer |
+
+Hardware: Intel(R) Xeon(R) Processor @ 2.30GHz, 2 cores, 8 GB RAM, linux 6.18.44-fc-v1157, Node v22.23.5.
+<!-- results:tablebase:end -->
+
 ## Run it
 
 Requirements: Node 22+ and pnpm (`corepack enable` installs the version pinned in `package.json`).
@@ -82,9 +103,10 @@ Opening the folder in VS Code offers the recommended extensions, and the Run Tas
 | `pnpm roundrobin --pairs 40` | Full tournament → `results/roundrobin.json` and the web leaderboard |
 | `pnpm sprt --base base.mjs --head head.mjs` | The strength-gate test between two engine bundles |
 | `pnpm bench` / `pnpm ablation` | Speed, depth and what each search technique is worth |
+| `pnpm tablebase` | Generate the endgame tablebases (N = 6 and 8) → `results/tablebase.json` |
 | `pnpm readme:tables` | Regenerate the tables above from `results/` |
 
-Bot specs are short strings: `random`, `greedy`, `minimax:depth=3`, `minimax:ms=200`, `minimax:nodes=20000,tt=0`, `mcts:playouts=2000,policy=random`.
+Bot specs are short strings: `random`, `greedy`, `minimax:depth=3`, `minimax:ms=200`, `minimax:nodes=20000,tt=0`, `minimax:nodes=10000,tb=8` (endgame tablebase), `mcts:playouts=2000,policy=random`.
 
 ## Architecture
 
@@ -97,12 +119,14 @@ flowchart LR
   subgraph pkgs[packages]
     E[engine<br/>rules, Zobrist, perft]
     B[bots<br/>alpha-beta, MCTS]
+    T[tablebase<br/>retrograde endgames]
     R[rating<br/>Glicko-2]
     S[sprt<br/>SPRT, Elo]
     A[arena<br/>matches, CLI]
     P[protocol<br/>typed messages]
   end
   W --> B --> E
+  B --> T --> E
   UI --> E
   UI --> P
   A --> B
@@ -112,12 +136,13 @@ flowchart LR
   CI -- deploy --> Pages[GitHub Pages]
 ```
 
-`engine` imports nothing; `bots` imports only `engine`. CI enforces these boundaries ([scripts/check-boundaries.mjs](scripts/check-boundaries.mjs)). A tour of the code with the lines worth explaining is in [docs/guide/03-architecture-tour.md](docs/guide/03-architecture-tour.md).
+`engine` imports nothing; `tablebase` imports only `engine`; `bots` imports `engine` and `tablebase`. CI enforces these boundaries ([scripts/check-boundaries.mjs](scripts/check-boundaries.mjs)). A tour of the code with the lines worth explaining is in [docs/guide/03-architecture-tour.md](docs/guide/03-architecture-tour.md).
 
 ## How it works
 
 - **Rules and indexing.** 16 slots: A's houses 0-6, A's store 7, B's houses 8-14, B's store 15. Opposite house = 14 − i. A precomputed next-slot table per player skips the opponent's store. [ADR-0001](docs/decisions/ADR-0001-rule-variant.md)
 - **Extra turns break naive negamax.** After a move that ends in your own store you move again, so the search negates the child score only when the side to move actually changes. A test compares alpha-beta with a classic max/min minimax that never negates, so this bug cannot hide.
+- **Endgame tablebase.** Stores never affect future moves, so the 14 house counts and the side to move decide the rest of the game. Each such position is ranked with the combinatorial number system (a perfect hash) and solved by retrograde analysis, layer by layer in ascending shells on the board; the search scores any covered position exactly instead of searching it. [ADR-0009](docs/decisions/ADR-0009-endgame-tablebase.md)
 - **Zobrist + transposition table.** 64-bit keys stored as two 32-bit halves (BigInt is too slow), updated incrementally; two-tier buckets; logically cleared per move so the same position always gets the same answer. [ADR-0002](docs/decisions/ADR-0002-hashing-and-transposition-table.md)
 - **MCTS.** UCT with ε-greedy playouts. Each node remembers who moved into it, so backpropagation stays correct with extra turns.
 - **Glicko-2.** Implements Glickman's paper step by step and reproduces its worked example in a test.
@@ -139,12 +164,12 @@ flowchart LR
 
 ## Decisions
 
-[docs/decisions/](docs/decisions/): rule variant, hashing and TT design, name, retiring the hand-written-core constraint, the SPRT gate, hosting, monorepo tooling, the opening book, player helpers, and the game UI redesign.
+[docs/decisions/](docs/decisions/): rule variant, hashing and TT design, name, retiring the hand-written-core constraint, the SPRT gate, hosting, monorepo tooling, the opening book, player helpers, the game UI redesign, and the endgame tablebase.
 
 ## What I'd improve
 
 - Reuse the transposition table between moves, and measure whether it gains Elo at fixed time.
-- A retrograde endgame tablebase (milestone 2) for perfect play with few shells left.
+- Turn the endgame tablebase on by default once the SPRT gate confirms the gain, and try N = 10.
 - Online play with an authoritative server, replays and a live leaderboard (milestone 2).
 - A faster engine core (fewer allocations per move, or Rust/WebAssembly) and SPSA tuning of the evaluation weights.
 - Pass-and-play for two people on one phone, and a playtest of the tutorial with people who have never seen Sungka.

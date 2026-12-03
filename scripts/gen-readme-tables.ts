@@ -43,6 +43,20 @@ interface Bench {
   search: Array<{ ms: number; avgDepth: number; nodesPerSecond: number }>;
   ablation: { depth: number; positions: number; rows: Array<{ name: string; nodes: number }> };
 }
+interface TablebaseResults {
+  hardware: Hw;
+  rows: Array<{
+    maxShells: number;
+    positions: number;
+    solved: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    seconds: number;
+    firstRunSeconds: number;
+    exactSearch: { positions: number; shells: number; plainNodes: number; tablebaseNodes: number };
+  }>;
+}
 interface Ablation {
   nodes: number;
   pairs: number;
@@ -127,6 +141,35 @@ function searchTables(b: Bench | null, a: Ablation | null): string {
   return out.join('\n').trim();
 }
 
+function tablebaseTable(t: TablebaseResults): string {
+  const share = (x: number, of: number) => `${((x / of) * 100).toFixed(1)}%`;
+  return [
+    'Every position with at most N shells on the board, for either side to move, solved by retrograde analysis:',
+    '',
+    '| N | Positions | Solved | Side to move banks more / the same / fewer of the remaining shells | Generated in (warm, first run) |',
+    '| --- | --- | --- | --- | --- |',
+    ...t.rows.map(
+      (r) =>
+        `| ${r.maxShells} | ${n(r.positions)} | ${share(r.solved, r.positions)} | ` +
+        `${share(r.wins, r.solved)} / ${share(r.draws, r.solved)} / ${share(r.losses, r.solved)} | ` +
+        `${r.seconds.toFixed(2)} s, ${r.firstRunSeconds.toFixed(2)} s |`,
+    ),
+    '',
+    'Exact search (every line played to the end) on random endgames just outside each table:',
+    '',
+    '| Table | Endgames | Nodes without the table | Nodes with it | Saving |',
+    '| --- | --- | --- | --- | --- |',
+    ...t.rows.map(
+      (r) =>
+        `| N = ${r.maxShells} | ${r.exactSearch.positions} with ${r.exactSearch.shells} shells | ` +
+        `${n(r.exactSearch.plainNodes)} | ${n(r.exactSearch.tablebaseNodes)} | ` +
+        `${(r.exactSearch.plainNodes / r.exactSearch.tablebaseNodes).toFixed(1)}× fewer |`,
+    ),
+    '',
+    `Hardware: ${hw(t.hardware)}.`,
+  ].join('\n');
+}
+
 function replaceBlock(text: string, name: string, body: string): string {
   const start = `<!-- results:${name}:start -->`;
   const end = `<!-- results:${name}:end -->`;
@@ -141,6 +184,7 @@ const before = readFileSync(readmePath, 'utf8');
 const rr = read<RoundRobin>('results/roundrobin.json');
 const bench = read<Bench>('results/bench.json');
 const abl = read<Ablation>('results/ablation.json');
+const tbr = read<TablebaseResults>('results/tablebase.json');
 let after = before;
 after = replaceBlock(
   after,
@@ -151,6 +195,11 @@ after = replaceBlock(
   after,
   'search',
   bench || abl ? searchTables(bench, abl) : '_Run `pnpm bench` and `pnpm ablation`._',
+);
+after = replaceBlock(
+  after,
+  'tablebase',
+  tbr ? tablebaseTable(tbr) : '_Run `pnpm tablebase` to generate this table._',
 );
 
 if (process.argv.includes('--check')) {

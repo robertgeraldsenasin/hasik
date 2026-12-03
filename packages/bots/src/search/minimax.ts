@@ -12,6 +12,9 @@
  *
  * Every technique can be switched off so tools/bench can measure what each one
  * buys (the ablation table in the README).
+ *
+ * With an endgame tablebase (packages/tablebase, ADR-0009), any position with
+ * few enough shells on the board is scored exactly instead of being searched.
  */
 import {
   DEFAULT_RULES,
@@ -21,8 +24,16 @@ import {
   applyMove,
   legalMoves,
 } from '@hasik/engine';
+import { type Tablebase, rulesKey } from '@hasik/tablebase';
 import { type Bot, type BotMove, type SearchLimits, withAsync } from '../types';
-import { DEFAULT_WEIGHTS, type EvalWeights, WIN_SCORE, evaluate, terminalScore } from './eval';
+import {
+  DEFAULT_WEIGHTS,
+  type EvalWeights,
+  WIN_SCORE,
+  evaluate,
+  scoreFromMargin,
+  terminalScore,
+} from './eval';
 import { Bound, TranspositionTable } from './tt';
 
 export interface MinimaxOptions {
@@ -42,6 +53,8 @@ export interface MinimaxOptions {
   readonly maxExtensions: number;
   /** Safety cap for iterative deepening when no other limit is given. */
   readonly maxDepth: number;
+  /** Endgame tablebase probed before searching a position. Must use the same rules. */
+  readonly tablebase: Tablebase | null;
 }
 
 export const DEFAULT_MINIMAX: MinimaxOptions = Object.freeze({
@@ -54,6 +67,7 @@ export const DEFAULT_MINIMAX: MinimaxOptions = Object.freeze({
   extraTurnExtension: true,
   maxExtensions: 4,
   maxDepth: 64,
+  tablebase: null,
 });
 
 const INF = 1_000_000_000;
@@ -71,6 +85,10 @@ export interface SearchReport extends BotMove {
   readonly pv: readonly number[];
   /** Nodes needed to finish each completed depth (index = depth). */
   readonly nodesPerDepth: readonly number[];
+  /** Positions answered by the tablebase instead of searched. */
+  readonly tbHits: number;
+  /** True when the root itself is in the tablebase: the move and score are perfect play. */
+  readonly perfect: boolean;
 }
 
 class Aborted extends Error {}
@@ -79,6 +97,7 @@ export class MinimaxSearch {
   readonly opts: MinimaxOptions;
   private readonly table: TranspositionTable | null;
   private nodes = 0;
+  private tbHits = 0;
   private nodeLimit = Infinity;
   private deadline = Infinity;
   private now: (() => number) | null = null;
@@ -90,6 +109,15 @@ export class MinimaxSearch {
   constructor(options: Partial<MinimaxOptions> = {}) {
     this.opts = { ...DEFAULT_MINIMAX, ...options };
     this.table = this.opts.tt ? new TranspositionTable(this.opts.ttSizeLog2) : null;
+    const tb = this.opts.tablebase;
+    if (tb && rulesKey(tb.rules) !== rulesKey(this.opts.rules))
+      throw new Error('the tablebase was generated for different rules than this search uses');
+  }
+
+  /** Exact score from the tablebase, or undefined when the position is not covered. */
+  private probeTablebase(s: GameState): number | undefined {
+    const margin = this.opts.tablebase?.perfectMargin(s);
+    return margin === undefined ? undefined : scoreFromMargin(margin);
   }
 
   search(s: GameState, limits: Partial<SearchLimits> = {}): SearchReport {
@@ -97,6 +125,7 @@ export class MinimaxSearch {
     if (moves.length === 0) throw new Error('minimax asked to move in a finished game');
 
     this.nodes = 0;
+    this.tbHits = 0;
     this.nodeLimit = limits.nodes ?? Infinity;
     this.now = limits.now ?? null;
     this.deadline = limits.timeMs !== undefined && this.now ? this.now() + limits.timeMs : Infinity;
@@ -115,16 +144,21 @@ export class MinimaxSearch {
     let completed = 0;
     let pv: number[] = [best];
     const nodesPerDepth: number[] = [0];
+    // A root in the tablebase has every child in it too, so depth 1 is already perfect.
+    const rootExact = this.probeTablebase(s);
+    const perfect = rootExact !== undefined;
 
     if (moves.length === 1) {
       // Forced move: no need to search, but report a score for the hint panel.
       return {
         move: best,
-        score: evaluate(s, this.opts.weights, this.opts.rules),
+        score: rootExact ?? evaluate(s, this.opts.weights, this.opts.rules),
         depth: 0,
         nodes: 0,
         pv,
         nodesPerDepth,
+        tbHits: perfect ? 1 : 0,
+        perfect,
       };
     }
 
@@ -143,6 +177,7 @@ export class MinimaxSearch {
       completed = depth;
       nodesPerDepth.push(this.nodes - before);
       pv = this.principalVariation(s, best, depth);
+      if (perfect) break;
       // A proven result cannot change with more depth (scores include the final margin).
       if (Math.abs(score) >= WIN_SCORE && this.allLinesResolved(s, depth)) break;
       // Soft limits: the next iteration costs more than all previous ones together,
@@ -156,7 +191,16 @@ export class MinimaxSearch {
         break;
     }
 
-    return { move: best, score: bestScore, depth: completed, nodes: this.nodes, pv, nodesPerDepth };
+    return {
+      move: best,
+      score: bestScore,
+      depth: completed,
+      nodes: this.nodes,
+      pv,
+      nodesPerDepth,
+      tbHits: this.tbHits,
+      perfect,
+    };
   }
 
   /** Statistic for the bench: nodes searched so far. */
@@ -183,6 +227,13 @@ export class MinimaxSearch {
     this.tick();
     const { rules, weights } = this.opts;
     if (s.over) return terminalScore(s, rules);
+    if (this.opts.tablebase && !isRoot) {
+      const exact = this.probeTablebase(s);
+      if (exact !== undefined) {
+        this.tbHits++;
+        return exact;
+      }
+    }
 
     const alphaOrig = alpha;
     let ttMove = -1;

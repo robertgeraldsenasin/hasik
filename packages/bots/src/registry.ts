@@ -6,9 +6,11 @@
  *   "greedy"
  *   "minimax:depth=3"
  *   "minimax:nodes=20000,tt=0"        (options and limits mixed freely)
+ *   "minimax:ms=1000,tb=6"            (endgame tablebase for <= 6 shells on the board)
  *   "mcts:playouts=2000,policy=random"
  */
 import { DEFAULT_RULES, type RuleConfig } from '@hasik/engine';
+import { getTablebase } from '@hasik/tablebase';
 import { createMctsBot } from './search/mcts';
 import { createMinimaxBot } from './search/minimax';
 import { createGreedyBot, createRandomBot } from './simple';
@@ -68,6 +70,8 @@ export function createBot(
           extraTurnExtension: bool(p.ext, true),
           ...(p.ttlog2 !== undefined ? { ttSizeLog2: p.ttlog2 } : {}),
           ...(p.k !== undefined ? { maxExtensions: p.k } : {}),
+          // tb=N shares one generated table per process; tb=0 means no tablebase.
+          ...(p.tb !== undefined && p.tb !== 0 ? { tablebase: getTablebase(p.tb, rules) } : {}),
         }),
         limits,
       };
@@ -109,7 +113,12 @@ export const LEVELS: readonly Level[] = [
     spec: 'minimax:ms=200',
     blurb: 'Alpha-beta with a transposition table, 0.2 s per move.',
   },
-  { level: 5, name: 'Hari', spec: 'minimax:ms=1000', blurb: 'Full search, 1 s per move.' },
+  {
+    level: 5,
+    name: 'Hari',
+    spec: 'minimax:ms=1000,tb=6',
+    blurb: 'Full search, 1 s per move, perfect play once 6 or fewer shells are left.',
+  },
 ];
 
 /** Extra opponent offered in the UI: Monte Carlo Tree Search. */

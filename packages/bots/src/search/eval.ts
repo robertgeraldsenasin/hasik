@@ -35,12 +35,20 @@ export const DEFAULT_WEIGHTS: EvalWeights = Object.freeze({
 /** Terminal scores dwarf any heuristic so a won ending always beats a "good" position. */
 export const WIN_SCORE = 100_000;
 
-export function terminalScore(s: GameState, rules: RuleConfig = DEFAULT_RULES): number {
-  const { a, b } = finalScore(s, rules);
-  const diff = s.toMove === 0 ? a - b : b - a;
+/**
+ * Search score for a known final margin (mover minus opponent). Strictly
+ * increasing in the margin, so maximising the score maximises the margin, and
+ * scoreFromMargin(-m) === -scoreFromMargin(m), so negamax can negate it.
+ */
+export function scoreFromMargin(diff: number): number {
   if (diff > 0) return WIN_SCORE + diff;
   if (diff < 0) return -WIN_SCORE + diff;
   return 0;
+}
+
+export function terminalScore(s: GameState, rules: RuleConfig = DEFAULT_RULES): number {
+  const { a, b } = finalScore(s, rules);
+  return scoreFromMargin(s.toMove === 0 ? a - b : b - a);
 }
 
 interface SideFeatures {

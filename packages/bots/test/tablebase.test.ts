@@ -115,11 +115,13 @@ describe('failure paths', () => {
 describe('registry', () => {
   it('tb=N turns the tablebase on and shares the table', () => {
     const s = randomBoard(11, 5);
-    const r = createBot('minimax:depth=3,tb=6').bot.think(s, { seed: 1 }) as SearchReport;
+    const on = createBot('minimax:depth=3,tb=6');
+    const r = on.bot.think(s, { ...on.limits, seed: 1 }) as SearchReport;
     expect(r.perfect).toBe(true);
     expect(tb.bestMoves(s)).toContain(r.move);
-    const off = createBot('minimax:depth=3,tb=0').bot.think(s, { seed: 1 }) as SearchReport;
-    expect(off.perfect).toBe(false);
+    const off = createBot('minimax:depth=3,tb=0');
+    const r0 = off.bot.think(s, { ...off.limits, seed: 1 }) as SearchReport;
+    expect(r0.perfect).toBe(false);
   });
 
   it('rejects table sizes it cannot build', () => {
@@ -129,16 +131,24 @@ describe('registry', () => {
   });
 
   it('plays a whole game with the table switched on', () => {
-    const { bot } = createBot('minimax:nodes=3000,tb=6');
-    const { bot: greedy } = createBot('greedy');
+    // Pass the spec's limits to think(): without them the node budget is ignored,
+    // every move searches without a limit and this game took about 10 s, not 0.1 s.
+    const minimax = createBot('minimax:nodes=3000,tb=6');
+    const greedy = createBot('greedy');
     let s = initialState();
     let perfectMoves = 0;
+    let tbHits = 0;
     while (!s.over) {
-      const r = (s.toMove === 0 ? bot : greedy).think(s, { seed: s.ply }) as SearchReport;
-      if (s.toMove === 0 && r.perfect) perfectMoves++;
+      const side = s.toMove === 0 ? minimax : greedy;
+      const r = side.bot.think(s, { ...side.limits, seed: s.ply }) as SearchReport;
+      if (s.toMove === 0) {
+        if (r.perfect) perfectMoves++;
+        tbHits += r.tbHits;
+      }
       s = applyMove(s, r.move).state;
     }
     expect(s.over).toBe(true);
-    expect(perfectMoves).toBeGreaterThanOrEqual(0);
+    expect(perfectMoves).toBeGreaterThan(0);
+    expect(tbHits).toBeGreaterThan(0);
   });
 });

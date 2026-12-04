@@ -1,5 +1,5 @@
 /**
- * Minimax with the endgame tablebase (ADR-0009). The roadmap's acceptance test:
+ * Minimax with the endgame tablebase (ADR-0011). The roadmap's acceptance test:
  * the tablebase value must equal a full search, and using the table inside the
  * search must not change an exact result, only make it cheaper.
  */

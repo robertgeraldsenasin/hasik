@@ -1,4 +1,4 @@
-# ADR-0009: Retrograde endgame tablebase
+# ADR-0011: Retrograde endgame tablebase
 
 - Status: Accepted
 - Date: 2026-12-03

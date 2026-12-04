@@ -1,5 +1,5 @@
 /**
- * Retrograde-analysis endgame tablebase (algorithm A7, ADR-0009).
+ * Retrograde-analysis endgame tablebase (algorithm A7, ADR-0011).
  *
  * Key insight from the spec: stores never affect future moves, so the 14 house
  * counts plus the side to move decide the rest of the game. For every such
@@ -20,7 +20,7 @@
  * which is already solved. A move that banks nothing stays in layer T, so a layer
  * is solved by value iteration: resolve every position whose children are all
  * known, repeat until a pass makes no progress, and mark whatever is left
- * UNKNOWN (that would be a cycle). ADR-0009 shows no position can be left over
+ * UNKNOWN (that would be a cycle). ADR-0011 shows no position can be left over
  * under any rule variant the engine supports; a test checks it for every variant.
  *
  * Every move is played by the engine's own applyMove, so the table can never

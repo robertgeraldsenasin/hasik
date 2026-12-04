@@ -1,5 +1,5 @@
 /**
- * Endgame tablebase stats -> results/tablebase.json (ADR-0009).
+ * Endgame tablebase stats -> results/tablebase.json (ADR-0011).
  *  1. Generate the table for each N and time it: the first run (cold, what a page
  *     load sees) and the median of 3 more (warm).
  *  2. Measure what it saves: exact (search-to-the-end) node counts on random

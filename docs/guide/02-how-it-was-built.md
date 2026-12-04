@@ -196,7 +196,7 @@ and a checksum pin the N = 6 table, like perft.
 
 **What was found:** the spec expects same-layer cycles, but none can occur. A move
 that banks nothing only pushes the mover's own shells toward their store
-(ADR-0009). Six rule variants are tested for it.
+(ADR-0011). Six rule variants are tested for it.
 
 **Result:** +16 Elo (+7 to +25) at N = 8 against the same search without it, 200
-game pairs at 10,000 nodes per move. [ADR-0009](../decisions/ADR-0009-endgame-tablebase.md)
+game pairs at 10,000 nodes per move. [ADR-0011](../decisions/ADR-0011-endgame-tablebase.md)

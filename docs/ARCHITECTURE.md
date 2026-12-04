@@ -36,7 +36,7 @@ flowchart TB
     pool[Worker-thread pool]
     cli --> pool
   end
-  libs[[Shared packages<br/>engine · bots · rating · sprt · protocol]]
+  libs[[Shared packages<br/>engine · tablebase · bots · rating · sprt · protocol]]
   ui -.uses.-> libs
   wk -.uses.-> libs
   pool -.uses.-> libs
@@ -53,13 +53,16 @@ because they are pure, dependency-free and deterministic (ADR-0004, ADR-0007).
 ```mermaid
 flowchart BT
   engine[engine<br/>rules · PRNG · Zobrist · perft]
+  tablebase[tablebase<br/>retrograde endgame table]
   bots[bots<br/>random · greedy · minimax · MCTS]
   rating[rating<br/>Glicko-2]
   sprt[sprt<br/>SPRT math · Elo]
   protocol[protocol<br/>worker + WebSocket messages, zod]
   arena[arena<br/>games · pairs · pool · CLI]
   web[apps/web]
+  tablebase --> engine
   bots --> engine
+  bots --> tablebase
   arena --> engine
   arena --> bots
   arena --> rating
@@ -73,16 +76,17 @@ Arrows point from importer to imported. `scripts/check-boundaries.mjs` enforces 
 both `package.json` dependencies and the actual import statements; `engine`, `rating` and `sprt` have no
 runtime dependencies at all.
 
-| Package    | Responsibility                                                                                                                                       | Key entry points                                                                               |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `engine`   | Rules (every regional variant is a flag), move generation with traced sowing events, incremental Zobrist hashing, seeded PRNG, perft                 | `applyMove`, `applyMoveTraced`, `legalMoves`, `finalScore`, `createRng`, `deriveSeed`, `perft` |
-| `bots`     | Bot registry and specs (`minimax:nodes=50000`), negamax alpha-beta with iterative deepening and a two-tier TT, move ordering, evaluation, MCTS (UCT) | `createBot`, `LEVELS`, `terminalScore`                                                         |
-| `rating`   | Glicko-2                                                                                                                                             | `updateRating`                                                                                 |
-| `sprt`     | SPRT (pentanomial), Elo estimates and intervals                                                                                                      | `sprtStatus`                                                                                   |
-| `arena`    | Paired games over the opening book, worker-thread pool, CLI (`match`, `roundrobin`, `sprt`)                                                          | `playPair`, `pool.ts`, `cli.ts`                                                                |
-| `protocol` | Shared message types: worker `think`/`analyze` requests and responses; WebSocket schemas for M2                                                      | `worker.ts`, `ws.ts`                                                                           |
-| `apps/web` | Vite app: views, Canvas board, worker client, game helpers, audio                                                                                    | see section 4                                                                                  |
-| `tools/`   | Opening book generator, benchmarks, ablation runs                                                                                                    | `openings/generate.ts`, `bench/*.ts`                                                           |
+| Package     | Responsibility                                                                                                                                                             | Key entry points                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `engine`    | Rules (every regional variant is a flag), move generation with traced sowing events, incremental Zobrist hashing, seeded PRNG, perft                                       | `applyMove`, `applyMoveTraced`, `legalMoves`, `finalScore`, `createRng`, `deriveSeed`, `perft` |
+| `tablebase` | Every position with up to N shells left in the houses, solved ahead of time by retrograde analysis and indexed by a perfect hash; probed by minimax with `tb=N` (ADR-0011) | `getTablebase`, `probe`, `bestMoves`, `moveValues`                                             |
+| `bots`      | Bot registry and specs (`minimax:nodes=50000`), negamax alpha-beta with iterative deepening and a two-tier TT, move ordering, evaluation, MCTS (UCT)                       | `createBot`, `LEVELS`, `terminalScore`                                                         |
+| `rating`    | Glicko-2                                                                                                                                                                   | `updateRating`                                                                                 |
+| `sprt`      | SPRT (pentanomial), Elo estimates and intervals                                                                                                                            | `sprtStatus`                                                                                   |
+| `arena`     | Paired games over the opening book, worker-thread pool, CLI (`match`, `roundrobin`, `sprt`)                                                                                | `playPair`, `pool.ts`, `cli.ts`                                                                |
+| `protocol`  | Shared message types: worker `think`/`analyze` requests and responses; WebSocket schemas for M2                                                                            | `worker.ts`, `ws.ts`                                                                           |
+| `apps/web`  | Vite app: views, Canvas board, worker client, game helpers, audio                                                                                                          | see section 4                                                                                  |
+| `tools/`    | Opening book generator, benchmarks, ablation runs                                                                                                                          | `openings/generate.ts`, `bench/*.ts`                                                           |
 
 ## 4. The web app
 
@@ -180,7 +184,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
   pr[Pull request] --> ci[ci<br/>lint · typecheck · test + coverage · build · e2e]
-  pr -->|engine, bots or openings changed| gate[strength-gate<br/>SPRT head vs base]
+  pr -->|engine, tablebase, bots or openings changed| gate[strength-gate<br/>SPRT head vs base]
   gate -->|comment + pass/fail| pr
   ci --> merge{squash merge}
   gate --> merge
@@ -189,18 +193,18 @@ flowchart LR
   nightly[nightly 03:17 Manila<br/>round robin, fresh seed] -->|rating regression| issue[GitHub issue]
 ```
 
-| Workflow            | Trigger                                                           | Gate                                                                                                                                                |
-| ------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`            | every push to main, every PR                                      | ESLint (incl. the clock/random ban), Prettier, dependency boundaries, README tables, typecheck, Vitest with coverage gates, build, Playwright smoke |
-| `strength-gate.yml` | PRs touching `packages/engine`, `packages/bots`, `tools/openings` | SPRT must not reject the head as weaker (ADR-0005); labels choose the mode                                                                          |
-| `deploy.yml`        | `ci` succeeded on main                                            | builds for the `/hasik/` sub-path, deploys to Pages, then fetches the live site as a health check                                                   |
-| `nightly.yml`       | daily 19:17 UTC                                                   | fresh-seed round robin; opens an issue on a rating regression                                                                                       |
+| Workflow            | Trigger                                                                                 | Gate                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`            | every push to main, every PR                                                            | ESLint (incl. the clock/random ban), Prettier, dependency boundaries, README tables, typecheck, Vitest with coverage gates, build, Playwright smoke |
+| `strength-gate.yml` | PRs touching `packages/engine`, `packages/tablebase`, `packages/bots`, `tools/openings` | SPRT must not reject the head as weaker (ADR-0005); labels choose the mode                                                                          |
+| `deploy.yml`        | `ci` succeeded on main                                                                  | builds for the `/hasik/` sub-path, deploys to Pages, then fetches the live site as a health check                                                   |
+| `nightly.yml`       | daily 19:17 UTC                                                                         | fresh-seed round robin; opens an issue on a rating regression                                                                                       |
 
 `main` is protected; merges are squash-only and merged branches are deleted automatically.
 
 ## 6. Determinism and reproducibility
 
-- No `Math.random`, `Date.now` or `performance.now` in engine, bots, rating, sprt (ESLint rule). Clocks
+- No `Math.random`, `Date.now` or `performance.now` in engine, tablebase, bots, rating, sprt (ESLint rule). Clocks
   are injected through `limits.now`; the web worker is the only place that passes a real clock.
 - All randomness comes from `createRng(seed)`; per-move seeds from `deriveSeed(gameSeed, ply)`.
 - The TT is logically cleared each move, so a position and limits always give the same move.
@@ -209,13 +213,14 @@ flowchart LR
 
 ## 7. Testing at a glance
 
-| Layer        | Examples                                                                                                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Engine       | Perft golden values; property test: 98 shells conserved, input never mutated, incremental hash exact; every rule flag                                                                                         |
-| Bots         | Alpha-beta matches classic max/min minimax at depths 1–4; pruning, ordering and the TT don't change the root value; extra turns chained before captures; determinism; minimax beats greedy, MCTS beats random |
-| Rating, SPRT | Glickman (2013) worked example; SPRT against a hand computation; no decision before the minimum sample; unbounded Elo intervals reported as infinite                                                          |
-| Arena        | In-thread and worker-thread runs give identical, ordered results                                                                                                                                              |
-| Web          | Preview vs engine on many positions; storage parsing; replay; hint scores; Playwright smoke (help, preview, hint, undo, resume, modifier keys, leaderboard)                                                   |
+| Layer        | Examples                                                                                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engine       | Perft golden values; property test: 98 shells conserved, input never mutated, incremental hash exact; every rule flag                                                                                                     |
+| Bots         | Alpha-beta matches classic max/min minimax at depths 1–4; pruning, ordering and the TT don't change the root value; extra turns chained before captures; determinism; minimax beats greedy, MCTS beats random             |
+| Tablebase    | Indexing is a bijection; the table equals a brute-force solver on every position with up to 4 shells; tablebase value = full search; probing never changes an exact result; 6-shell counts and checksum pinned like perft |
+| Rating, SPRT | Glickman (2013) worked example; SPRT against a hand computation; no decision before the minimum sample; unbounded Elo intervals reported as infinite                                                                      |
+| Arena        | In-thread and worker-thread runs give identical, ordered results                                                                                                                                                          |
+| Web          | Preview vs engine on many positions; storage parsing; replay; hint scores; Playwright smoke (help, preview, hint, undo, resume, modifier keys, leaderboard)                                                               |
 
 Details: [guide/06-testing-and-ci.md](guide/06-testing-and-ci.md).
 
@@ -229,5 +234,5 @@ flowchart LR
   server -.->|bot moves| bots2[bots]
 ```
 
-Plus an endgame tablebase, TT reuse between moves, Docker and a hosting ADR. The WebSocket message
+Plus TT reuse between moves, Docker and a hosting ADR. The endgame tablebase is built (ADR-0011). The WebSocket message
 schemas already exist in `packages/protocol/src/ws.ts`.

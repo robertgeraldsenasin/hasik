@@ -13,7 +13,7 @@
  * Every technique can be switched off so tools/bench can measure what each one
  * buys (the ablation table in the README).
  *
- * With an endgame tablebase (packages/tablebase, ADR-0009), any position with
+ * With an endgame tablebase (packages/tablebase, ADR-0011), any position with
  * few enough shells on the board is scored exactly instead of being searched.
  */
 import {

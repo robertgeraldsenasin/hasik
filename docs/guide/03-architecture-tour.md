@@ -73,7 +73,7 @@ Since the play-experience update (ADR-0009):
 | Transposition table    | `bots/src/search/tt.ts`                                           | Bound flags (exact/lower/upper) and why they're needed; two-tier replacement; generations                              |
 | Move ordering          | `orderMoves()`                                                    | TT move → extra turn → capture → killers → history; ordering is what makes pruning effective (10.8× → 47× fewer nodes) |
 | Evaluation             | `search/eval.ts`                                                  | Terms and weights; the direct-landing approximation; why terminal scores are ±100,000 + margin                         |
-| Endgame tablebase      | `tablebase/src/tablebase.ts` `generateTablebase()`, `indexing.ts` | Why stores don't matter; stars-and-bars ranking; layers by shells left; why same-layer cycles can't happen (ADR-0009)  |
+| Endgame tablebase      | `tablebase/src/tablebase.ts` `generateTablebase()`, `indexing.ts` | Why stores don't matter; stars-and-bars ranking; layers by shells left; why same-layer cycles can't happen (ADR-0011)  |
 | MCTS (UCT)             | `search/mcts.ts` `mctsSearch()`                                   | Selection, expansion, simulation, backpropagation; crediting `mover` so extra turns work                               |
 | Glicko-2               | `rating/src/glicko2.ts` `updateRating()`                          | Steps 1-8 of Glickman's paper; what RD and volatility mean; why better than Elo for bots                               |
 | SPRT                   | `sprt/src/math.ts`                                                | H0/H1, bounds `ln(β/(1−α))`, the LLR formula; trinomial vs pentanomial; why pairs                                      |

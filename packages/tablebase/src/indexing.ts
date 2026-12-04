@@ -2,7 +2,7 @@
  * Perfect hashing of board layouts (algorithm A7, "Indexing").
  *
  * The tablebase only cares about the 14 house counts: stores never affect what
- * happens next (ADR-0009). A layout with T shells in 14 houses is a composition
+ * happens next (ADR-0011). A layout with T shells in 14 houses is a composition
  * of T into 14 parts, and there are C(T + 13, 13) of them. Writing the layout as
  * stars and bars (T shells, 13 bars between the houses) and reading the bar
  * positions b1 < b2 < ... < b13 gives the combinatorial number system:

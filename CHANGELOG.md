@@ -52,7 +52,7 @@ tablebase for the bots.
 - Minimax probes the tablebase when given one (`tb=N` in a bot spec) and reports
   `tbHits` and `perfect`. Worth +16 Elo (+7 to +25) at N = 8 at equal nodes.
 - `pnpm tablebase` writes `results/tablebase.json`; the README shows it.
-- ADR-0009.
+- ADR-0011.
 - An interactive tutorial (`#/learn`, or "Teach me" on a first visit): five one-move lessons
   on real positions, each checked against the engine in a unit test, replayable at any time.
 - `pnpm move-lengths`, which measures move and game lengths from seeded self-play and writes

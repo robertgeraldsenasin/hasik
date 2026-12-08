@@ -29,13 +29,15 @@
     "e2e": "pnpm --filter @hasik/web test:e2e",
     "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm boundaries && pnpm readme:tables --check && pnpm test",
     "ablation": "tsx tools/bench/ablation.ts",
-    "move-lengths": "tsx tools/bench/move-lengths.ts"
+    "move-lengths": "tsx tools/bench/move-lengths.ts",
+    "tablebase": "tsx tools/tablebase/generate.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@hasik/arena": "workspace:*",
     "@hasik/bots": "workspace:*",
     "@hasik/engine": "workspace:*",
+    "@hasik/tablebase": "workspace:*",
     "@types/node": "^22.19.0",
     "@vitest/coverage-v8": "^5.0.5",
     "esbuild": "^0.28.2",

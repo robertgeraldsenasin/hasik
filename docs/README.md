@@ -5,7 +5,7 @@ Start with **[ARCHITECTURE.md](ARCHITECTURE.md)**: how the system is built today
 | Folder or file | What it is | Status |
 | --- | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | As-built architecture: context, containers, packages, web app, game loop, CI/CD, determinism, testing | Current |
-| [decisions/](decisions/README.md) | Architecture decision records ADR-0001 … 0010 | Current; a changed decision gets a new ADR |
+| [decisions/](decisions/README.md) | Architecture decision records ADR-0001 … 0011 | Current; a changed decision gets a new ADR |
 | [design/ui-research.md](design/ui-research.md) | Why the play page looks and moves the way it does: measured move lengths, game UI research, what changed | Current (November 2026) |
 | [guide/](guide/README.md) | Step-by-step build guide: setup, daily workflow, testing and CI, arena and SPRT, roadmap | Current |
 | [debug-log.md](debug-log.md) | Every non-trivial bug: symptom, cause, fix, and the test that guards it | Current |

@@ -2,7 +2,7 @@
 // Prints a Markdown table of line coverage per package from coverage-summary.json files.
 import { existsSync, readFileSync } from 'node:fs';
 
-const pkgs = ['engine', 'bots', 'rating', 'sprt', 'arena', 'protocol'];
+const pkgs = ['engine', 'tablebase', 'bots', 'rating', 'sprt', 'arena', 'protocol'];
 console.log('### Coverage\n\n| Package | Lines | Branches | Functions |\n|---|---|---|---|');
 for (const p of pkgs) {
   const f = `packages/${p}/coverage/coverage-summary.json`;

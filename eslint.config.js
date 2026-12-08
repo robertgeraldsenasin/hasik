@@ -1,5 +1,5 @@
 // ESLint flat config.
-// Why the restricted globals: the engine, bots, rating and SPRT packages must be
+// Why the restricted globals: the engine, tablebase, bots, rating and SPRT packages must be
 // deterministic (same seed + same moves = same game, everywhere). Any wall-clock or
 // non-seeded randomness inside them would make CI results unreproducible.
 import js from '@eslint/js';
@@ -10,6 +10,7 @@ import globals from 'globals';
 const DETERMINISTIC_PACKAGES = [
   'packages/engine/src/**/*.ts',
   'packages/bots/src/**/*.ts',
+  'packages/tablebase/src/**/*.ts',
   'packages/rating/src/**/*.ts',
   'packages/sprt/src/**/*.ts',
 ];

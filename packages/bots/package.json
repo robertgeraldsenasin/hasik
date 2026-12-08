@@ -15,6 +15,7 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "@hasik/engine": "workspace:*"
+    "@hasik/engine": "workspace:*",
+    "@hasik/tablebase": "workspace:*"
   }
 }

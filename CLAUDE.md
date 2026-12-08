@@ -14,10 +14,11 @@ Turborepo, TypeScript strict. Spec: docs/spec/. Decisions: docs/decisions/. Guid
 - Round robin: pnpm roundrobin --pairs 40
 - SPRT: pnpm sprt --base base.mjs --head head.mjs --mode nonreg
 - README tables: pnpm readme:tables
+- Endgame tablebase stats: pnpm tablebase (bot spec: minimax:nodes=10000,tb=8)
 
 ## Rules
 
-- No Math.random / Date.now / performance.now in engine, bots, rating, sprt. Use createRng(seed) and limits.now.
+- No Math.random / Date.now / performance.now in engine, tablebase, bots, rating, sprt. Use createRng(seed) and limits.now.
 - Never assume turns alternate (extra turns exist). Use state.toMove.
 - Engine functions are pure; never mutate a GameState.
 - Every new module gets tests, failure paths too. Engine changes must keep perft golden values (or come with an ADR).

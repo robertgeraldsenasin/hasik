@@ -23,6 +23,19 @@ export const ICONS = {
   viewFlat: svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>'),
   newGame: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  play: svg('<path d="M7 4.5v15l12.5-7.5z"/>'),
+  pause: svg('<path d="M8 5v14M16 5v14"/>'),
+  prev: svg('<path d="M15 5l-7 7 7 7"/>'),
+  next: svg('<path d="M9 5l7 7-7 7"/>'),
+  first: svg('<path d="M6 5v14"/><path d="M18 5l-7 7 7 7"/>'),
+  last: svg('<path d="M18 5v14"/><path d="M6 5l7 7-7 7"/>'),
+  share: svg(
+    '<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  ),
+  install: svg('<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19h14"/>'),
+  replay: svg(
+    '<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/><path d="M10.5 9.5v5l4-2.5z"/>',
+  ),
 } as const;
 
 /** One emblem per opponent id, drawn on a 24-unit grid. */

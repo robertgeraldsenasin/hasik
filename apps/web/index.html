@@ -2,13 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
       content="Play Sungka, the Filipino shell game, against an AI that searches like a chess engine. Learn it in five moves."
     />
     <meta name="theme-color" content="#1d140d" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Hasik" />
     <title>Hasik: play Sungka, the Filipino shell game</title>
   </head>
   <body>
@@ -41,11 +46,98 @@
         Sungka, the Filipino shell game, against an engine that searches like a chess program.
       </p>
       <nav aria-label="Main">
-        <a href="#/play" data-page="play">Play</a>
-        <a href="#/learn" data-page="learn">Learn</a>
-        <a href="#/leaderboard" data-page="leaderboard">Leaderboard</a>
-        <a href="#/about" data-page="about">How it works</a>
+        <a href="#/play" data-page="play"
+          ><svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <ellipse cx="12" cy="12" rx="9" ry="6" />
+            <path d="M5 12.5Q12 15.5 19 12.5" /></svg
+          ><span>Play</span></a
+        >
+        <a href="#/learn" data-page="learn"
+          ><svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+            <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" /></svg
+          ><span>Learn</span></a
+        >
+        <a href="#/replay" data-page="replay"
+          ><svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 12a8 8 0 1 0 2.3-5.7" />
+            <path d="M4 4v5h5" />
+            <path d="M10.5 9.5v5l4-2.5z" /></svg
+          ><span>Replay</span></a
+        >
+        <a href="#/leaderboard" data-page="leaderboard"
+          ><svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
+            <path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" /></svg
+          ><span>Leaderboard</span></a
+        >
+        <a href="#/about" data-page="about"
+          ><svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v6M12 7.5v.5" /></svg
+          ><span>How it works</span></a
+        >
       </nav>
+      <button id="install" class="install-btn" type="button" hidden>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 3v12M7.5 10.5 12 15l4.5-4.5" />
+          <path d="M5 19h14" /></svg
+        ><span>Install app</span>
+      </button>
     </header>
     <main id="app" tabindex="-1"></main>
     <footer class="site-footer">

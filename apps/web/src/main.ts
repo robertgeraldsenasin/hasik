@@ -1,6 +1,5 @@
 import './styles.css';
-import { mountAbout } from './views/about';
-import { mountLeaderboard } from './views/leaderboard';
+import { setupPwa } from './pwa';
 import { mountPlay } from './views/play';
 
 const root = document.querySelector<HTMLElement>('#app')!;
@@ -60,25 +59,66 @@ window.addEventListener('unhandledrejection', (e) => {
   showError(r instanceof Error ? r.message : String(r));
 });
 
-function route() {
+/**
+ * Play is the landing page, so it ships in the first bundle. The other pages load
+ * on first visit (dynamic import), which keeps the first download small; the
+ * service worker precaches them too, so they still open offline.
+ */
+const lazyViews = {
+  leaderboard: () =>
+    import('./views/leaderboard').then((m) => (r: HTMLElement) => void m.mountLeaderboard(r)),
+  about: () => import('./views/about').then((m) => (r: HTMLElement) => void m.mountAbout(r)),
+  replay: () =>
+    import('./views/replay').then((m) => (r: HTMLElement, arg?: string) => m.mountReplay(r, arg)),
+} as const;
+type LazyPage = keyof typeof lazyViews;
+let routeId = 0;
+
+function startError(e: unknown) {
+  root.innerHTML = `<section class="prose"><h1>Hasik couldn't start</h1>
+    <p>Your browser is missing something the game needs (<span id="start-error"></span>).
+    Try an up-to-date Chrome, Edge, Firefox or Safari.</p></section>`;
+  root.querySelector('#start-error')!.textContent = e instanceof Error ? e.message : String(e);
+}
+
+async function route() {
+  const my = ++routeId;
   cleanup?.();
   cleanup = undefined;
-  const page = location.hash.replace(/^#\/?/, '') || 'play';
+  // #/replay/<code> carries an argument; every other page is just #/<name>.
+  const [page = 'play', ...rest] = (location.hash.replace(/^#\/?/, '') || 'play').split('/');
+  const arg = rest.join('/') || undefined;
   document.querySelectorAll<HTMLAnchorElement>('nav a').forEach((a) => {
     a.toggleAttribute('aria-current', a.dataset.page === page);
   });
+  document.body.dataset.page = page;
   try {
-    if (page === 'leaderboard') void mountLeaderboard(root);
-    else if (page === 'about') mountAbout(root);
-    else cleanup = mountPlay(root, { tutorial: page === 'learn' });
+    if (page in lazyViews) {
+      root.innerHTML = '<p class="loading" aria-busy="true">Loading…</p>';
+      let mount;
+      try {
+        mount = await lazyViews[page as LazyPage]();
+      } catch {
+        if (my !== routeId) return;
+        root.innerHTML = `<section class="prose"><h1>This page didn't load</h1>
+          <p>Check your connection and try again. Games you play are saved on this device.</p>
+          <p><button class="btn primary" type="button" id="retry-route">Try again</button>
+          <a class="btn" href="#/play">Play</a></p></section>`;
+        root.querySelector<HTMLButtonElement>('#retry-route')!.onclick = () => void route();
+        return;
+      }
+      if (my !== routeId) return;
+      cleanup = mount(root, arg) ?? undefined;
+    } else {
+      cleanup = mountPlay(root, { tutorial: page === 'learn' });
+    }
   } catch (e) {
-    root.innerHTML = `<section class="prose"><h1>Hasik couldn't start</h1>
-      <p>Your browser is missing something the game needs (<span id="start-error"></span>).
-      Try an up-to-date Chrome, Edge, Firefox or Safari.</p></section>`;
-    root.querySelector('#start-error')!.textContent = e instanceof Error ? e.message : String(e);
+    startError(e);
   }
   root.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 
-window.addEventListener('hashchange', route);
-route();
+window.addEventListener('hashchange', () => void route());
+void route();
+setupPwa();

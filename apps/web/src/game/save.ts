@@ -13,6 +13,8 @@ export const KEYS = {
   settings: 'hasik:settings',
   game: 'hasik:game',
   record: 'hasik:record',
+  /** The last finished game, so it can be replayed after a reload. */
+  last: 'hasik:last',
 } as const;
 
 export interface Settings {
@@ -34,6 +36,17 @@ export interface SavedGame {
   readonly moves: readonly number[];
   /** Hints or undo were used: the game doesn't count toward the record. */
   readonly assisted: boolean;
+}
+
+/** A finished game kept for the replay viewer. */
+export interface LastGame {
+  readonly v: 1;
+  readonly opponentId: string;
+  readonly human: Player;
+  readonly moves: readonly number[];
+  readonly assisted: boolean;
+  /** When it ended (ms since 1970), for "2 hours ago". */
+  readonly finishedAt: number;
 }
 
 export interface Tally {
@@ -99,6 +112,31 @@ export function parseSavedGame(
     human,
     moves: moves as number[],
     assisted: assisted === true,
+  };
+}
+
+/** A last game is kept only if it parses and every move replays legally to the end. */
+export function parseLastGame(
+  text: string | null,
+  opponentIds: readonly string[],
+): LastGame | null {
+  const raw = parseJson(text);
+  if (!isObj(raw) || raw.v !== 1) return null;
+  const { opponentId, human, moves, assisted, finishedAt } = raw;
+  if (typeof opponentId !== 'string' || !opponentIds.includes(opponentId)) return null;
+  if (human !== 0 && human !== 1) return null;
+  if (!Array.isArray(moves) || moves.length > 2000 || !moves.every((m) => Number.isInteger(m)))
+    return null;
+  if (typeof finishedAt !== 'number' || !Number.isFinite(finishedAt) || finishedAt < 0) return null;
+  const positions = replay(moves as number[]);
+  if (!positions || !positions[positions.length - 1]!.over) return null;
+  return {
+    v: 1,
+    opponentId,
+    human,
+    moves: moves as number[],
+    assisted: assisted === true,
+    finishedAt,
   };
 }
 

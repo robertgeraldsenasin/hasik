@@ -6,6 +6,40 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+Replays, an offline installable app, and a layout for every screen
+([ADR-0012](docs/decisions/ADR-0012-replays-offline-app-and-every-screen.md)).
+
+### Added
+
+- Replay viewer (`#/replay`): watch a finished game again on the animated board. Step, play,
+  scrub a timeline with a lead chart (dashed ticks where the lead changed hands), or jump from the
+  move list. Keyboard: arrows, Home/End, Space.
+- Share a replay as a short link (`#/replay/<code>`, about one character per two moves) that opens
+  on any device without a server. Tampered links are rejected; every move is checked by the engine.
+- The last finished game is kept on the device. The result screen offers Watch replay and Share
+  replay, and the match panel links to the last game.
+- Installable app that works offline: web app manifest, icons, a service worker that precaches the
+  whole game (bots included), an Install app button where the browser offers one, and a Reload bar
+  for updates that never interrupts a move.
+- Leaderboard, How it works and Replay load on first visit (dynamic `import()`).
+- Haptics for captures, extra turns and the end of a game (they follow the Sound switch), a screen
+  wake lock during a game, and the system share sheet for results and replays.
+
+### Fixed
+
+- Every touch screen laid the page out wider than the screen, because the board's lamplight spilled
+  past the edge, so phones and tablets zoomed out and everything shrank. The page now never
+  scrolls sideways.
+- On a phone held sideways the board ran off the bottom and the controls were two screens down. The
+  seats and controls now sit beside the board.
+- On phones the board is sized from the height actually free, so Hint and New game stay on screen.
+
+### Changed
+
+- Phones get a bottom tab bar (Play, Learn, Replay, Leaderboard, How it works) and a one-line
+  header. Safe-area insets keep it clear of notches and the home indicator.
+- Share result uses the share sheet on phones.
+
 Play experience and robustness in the web app, then a full redesign of the play page
 ([ADR-0010](docs/decisions/ADR-0010-game-ui-redesign.md), research in
 [docs/design/ui-research.md](docs/design/ui-research.md)).

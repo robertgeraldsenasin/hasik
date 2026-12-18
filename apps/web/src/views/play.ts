@@ -11,7 +11,7 @@
  * resumes. New game, undo, the tutorial and leaving the page all bump the token,
  * so stale work can never apply a move to the wrong game.
  */
-import { LEVELS, MCTS_OPPONENT, WIN_SCORE } from '@hasik/bots';
+import { WIN_SCORE } from '@hasik/bots';
 import {
   type GameState,
   type Player,
@@ -28,10 +28,11 @@ import {
   storeOf,
 } from '@hasik/engine';
 import { createSound } from '../audio/sound';
-import type { Orientation } from '../board/layout';
+import { fitBoard, measureReserved } from '../board/fit';
 import { SPEEDS, SPEED_SCALE, type Speed, estimateMoveMs } from '../board/pacing';
 import { BoardScene, type PreviewMarks } from '../board/scene';
 import { LESSONS, lessonCopy } from '../game/lessons';
+import { OPPONENTS, OPPONENT_IDS, type Opponent } from '../game/opponents';
 import {
   type LogEntry,
   describeMove,
@@ -46,8 +47,10 @@ import {
   KEYS,
   type Outcome,
   type SavedGame,
+  type LastGame,
   type Settings,
   addResult,
+  parseLastGame,
   parseRecord,
   parseSavedGame,
   parseSettings,
@@ -55,6 +58,8 @@ import {
   store,
   undoTarget,
 } from '../game/save';
+import { replayUrl } from '../game/replay-code';
+import { createWakeLock, shareOrCopy, vibrate } from '../ui/device';
 import { ICONS, emblem, youMark } from '../ui/icons';
 import { BotWorkerClient, CancelledError } from '../worker/client';
 import { helpDialogHtml } from './help';
@@ -70,48 +75,6 @@ const SPEED_LABEL: Readonly<Record<Speed, string>> = {
 const HINT_SPEC = 'minimax:nodes=30000';
 const PLAY_URL = 'https://robertgeraldsenasin.github.io/hasik/';
 const WIN_LINE = Math.floor(TOTAL_SHELLS / 2) + 1; // 50 of 98
-
-interface Opponent {
-  readonly id: string;
-  readonly name: string;
-  /** English gloss of the Tagalog name. */
-  readonly meaning: string;
-  readonly tier: string;
-  readonly spec: string;
-  readonly blurb: string;
-  /** Difficulty 1-5; 0 for the bonus opponent. */
-  readonly pips: number;
-}
-
-const MEANING: Readonly<Record<number, string>> = {
-  1: 'the beginner',
-  2: 'the greedy one',
-  3: 'the clever one',
-  4: 'the expert',
-  5: 'the king',
-};
-
-const OPPONENTS: readonly Opponent[] = [
-  ...LEVELS.map((l) => ({
-    id: `level-${l.level}`,
-    name: l.name,
-    meaning: MEANING[l.level] ?? '',
-    tier: `Level ${l.level}`,
-    spec: l.spec,
-    blurb: l.blurb,
-    pips: l.level,
-  })),
-  {
-    id: 'mcts',
-    name: MCTS_OPPONENT.name,
-    meaning: 'a different kind of AI',
-    tier: 'Bonus',
-    spec: MCTS_OPPONENT.spec,
-    blurb: MCTS_OPPONENT.blurb,
-    pips: 0,
-  },
-];
-const OPPONENT_IDS = OPPONENTS.map((o) => o.id);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 const reducedMotion = () =>
@@ -151,6 +114,9 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
   const scene = new BoardScene(canvas);
   const worker = new BotWorkerClient();
   const sound = createSound(settings.sound);
+  const wake = createWakeLock();
+  /** Haptics follow the sound switch: muting the game also stops the buzzing. */
+  const buzz = (kind: Parameters<typeof vibrate>[0]) => vibrate(kind, sound.enabled);
   const wrap = $('board-wrap');
   const stage = $('board-stage');
   const help = $<HTMLDialogElement>('help');
@@ -355,6 +321,24 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       note.textContent = `First to ${WIN_LINE} wins. You need ${WIN_LINE - you} more, ${botName()} needs ${WIN_LINE - bot}.`;
   }
 
+  let lastGameKey = '';
+  function renderLastGame() {
+    const raw = store.get(KEYS.last);
+    if (raw === lastGameKey) return;
+    lastGameKey = raw ?? '';
+    const last = parseLastGame(raw, OPPONENT_IDS);
+    const el = $('last-game');
+    el.hidden = !last;
+    if (!last) return;
+    const opp = OPPONENTS.find((o) => o.id === last.opponentId)!;
+    const end = replay(last.moves)!.at(-1)!;
+    const { a, b } = finalScore(end);
+    const you = last.human === 0 ? a : b;
+    const them = last.human === 0 ? b : a;
+    const word = you > them ? 'Won' : you < them ? 'Lost' : 'Drew';
+    el.innerHTML = `Last game: ${word} ${you}–${them} against ${esc(opp.name)}. <a href="#/replay" data-testid="last-replay">Watch the replay</a>`;
+  }
+
   function refreshChrome() {
     const mine = humanTurn();
     const playable = playableNow();
@@ -427,6 +411,9 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       ? `Your record against ${botName()}: ${rec.w} won, ${rec.d} drawn, ${rec.l} lost${rec.streak > 1 ? `, ${rec.streak} wins in a row` : ''}.`
       : `No games against ${botName()} yet. Games where you use a hint or undo aren't counted.`;
     $('seed').textContent = `Game seed ${seed}, bot spec ${opponent.spec}`;
+    renderLastGame();
+    // Keep a phone's screen on during a game; let it sleep once the game is over.
+    wake.want(inLesson() || !state.over);
     const logEl = $('log');
     logEl.innerHTML = log
       .map((e) => {
@@ -462,15 +449,21 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
   function resize(force = false, sweep = false) {
     const w = wrap.clientWidth;
     if (w <= 0) return;
-    const portrait = w < 560 && window.innerHeight > window.innerWidth * 1.1;
-    const orientation: Orientation = portrait ? 'portrait' : 'landscape';
-    const width = portrait ? Math.min(w, 440) : Math.min(w, 1000);
-    const maxH = portrait ? Math.max(420, window.innerHeight - 330) : undefined;
-    const key = `${width}|${orientation}|${maxH}|${me()}`;
+    const arena = root.querySelector<HTMLElement>('.arena')!;
+    const { reserved, side } = measureReserved(arena, wrap);
+    const fit = fitBoard({
+      wrapWidth: w,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      reserved,
+      side,
+    });
+    const portrait = fit.orientation === 'portrait';
+    const key = `${fit.width}|${fit.orientation}|${fit.maxHeight}|${me()}`;
     if (!force && key === lastSize) return;
     lastSize = key;
     scene.human = me();
-    scene.resize(width, orientation, maxH, sweep && speed !== 'instant');
+    scene.resize(fit.width, fit.orientation, fit.maxHeight, sweep && speed !== 'instant');
     root.querySelector('.play')!.classList.toggle('portrait', portrait);
     if (!scene.animating) scene.setCounts(current().slots);
   }
@@ -514,9 +507,11 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       sound.capture(entry.captured);
       scene.float(storeOf(before.toMove), `Kain +${entry.captured}`, scene.colorOf(before.toMove));
     }
+    if (entry.captured > 0) buzz('capture');
     if (entry.captured > 0 && !mineMove) toast(`${who} captured ${entry.captured}`, 'bot');
     if (entry.extraTurn) {
       sound.extraTurn();
+      if (mineMove) buzz('extra');
       toast(
         'Isa pa!',
         mineMove ? 'you' : 'bot',
@@ -707,8 +702,18 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       );
     }
     store.remove(KEYS.game);
+    const last: LastGame = {
+      v: 1,
+      opponentId: opponent.id,
+      human,
+      moves,
+      assisted,
+      finishedAt: Date.now(),
+    };
+    store.set(KEYS.last, JSON.stringify(last));
     scene.setCounts(state.slots);
     sound.end(outcome);
+    buzz(outcome === 'loss' ? 'loss' : 'win');
     refreshChrome();
     openResult(outcome, you, them);
   }
@@ -753,17 +758,29 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       };
     }
     const copyBtn = $<HTMLButtonElement>('r-copy');
-    copyBtn.textContent = 'Copy result';
-    copyBtn.onclick = () => {
+    copyBtn.textContent = 'Share result';
+    copyBtn.onclick = async () => {
       const text = shareText(outcome, you, them, `${opponent.name}`, PLAY_URL);
-      const fallback = () => ($('r-note').textContent = text);
-      try {
-        void navigator.clipboard
-          .writeText(text)
-          .then(() => (copyBtn.textContent = 'Copied'), fallback);
-      } catch {
-        fallback();
-      }
+      const done = await shareOrCopy({ title: 'Hasik', text });
+      if (done === 'copied') copyBtn.textContent = 'Copied';
+      else if (done === 'failed') $('r-note').textContent = text;
+    };
+    const record = { opponentId: opponent.id, human, moves };
+    $<HTMLButtonElement>('r-watch').onclick = () => {
+      result.close();
+      location.hash = '#/replay';
+    };
+    const shareReplay = $<HTMLButtonElement>('r-share-replay');
+    shareReplay.textContent = 'Share replay';
+    shareReplay.onclick = async () => {
+      const url = replayUrl(record, location.href);
+      const done = await shareOrCopy({
+        title: 'Hasik replay',
+        text: `Watch my Sungka game against ${opponent.name}.`,
+        url,
+      });
+      if (done === 'copied') shareReplay.textContent = 'Link copied';
+      else if (done === 'failed') $('r-note').textContent = url;
     };
     const burst = $('r-burst');
     burst.innerHTML =
@@ -1144,6 +1161,7 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
     token++;
     worker.cancel();
     scene.destroy();
+    wake.destroy();
     ro.disconnect();
     cancelAnimationFrame(resizeFrame);
     window.removeEventListener('keydown', onKey);
@@ -1227,6 +1245,7 @@ function template(): string {
       </section>
       <section class="rail-foot">
         <p class="record" id="record" data-testid="record"></p>
+        <p class="last-game" id="last-game" hidden></p>
         <p class="seed" id="seed"></p>
       </section>
     </aside>
@@ -1269,7 +1288,9 @@ function template(): string {
         <button id="r-again" class="btn primary" type="button">Rematch</button>
         <button id="r-next" class="btn" type="button" hidden></button>
         <button id="r-change" class="btn" type="button">Change opponent</button>
-        <button id="r-copy" class="btn" type="button">Copy result</button>
+        <button id="r-watch" class="btn" type="button" data-testid="watch-replay">Watch replay</button>
+        <button id="r-share-replay" class="btn" type="button" data-testid="share-replay">Share replay</button>
+        <button id="r-copy" class="btn" type="button">Share result</button>
       </div>
       <button id="r-close" class="icon-close" type="button" aria-label="Close">${ICONS.close}</button>
     </dialog>

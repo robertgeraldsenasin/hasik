@@ -25,7 +25,8 @@ const ALLOWED = {
   'packages/sprt': { repo: [], external: [] },
   'packages/protocol': { repo: [], external: ['zod'] },
   'packages/arena': { repo: ['engine', 'bots', 'rating', 'sprt'], external: ['tsx'] },
-  'apps/web': { repo: ['engine', 'bots', 'protocol'], external: [] },
+  // workbox-window registers the offline service worker (ADR-0012); ~2 KB gzipped, loaded lazily.
+  'apps/web': { repo: ['engine', 'bots', 'protocol'], external: ['workbox-window'] },
 };
 
 const errors = [];

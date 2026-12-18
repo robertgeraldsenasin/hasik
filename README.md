@@ -18,6 +18,8 @@
 - **Ratings:** Glicko-2 leaderboard from round-robin tournaments over a committed opening book.
 - **CI strength gate:** every change to the engine plays the base branch in an SPRT match (Sequential Probability Ratio Test) and cannot merge unless it is proven not to be weaker. Stockfish's testing framework decides what ships the same way.
 - **Web app:** a 2.5D carved board on a banig mat, drawn in code with a perspective camera (or flat, one key away). Shells are scooped into a hand that floats over the board and dropped one at a time, pits bounce, captures fly to the store, and long relays speed up so no move drags (tap to skip). Bots run in a Web Worker, so the page never freezes; the bot's row shimmers while it searches and the house it picks pulses before it plays. Five levels plus MCTS, and a panel showing what the bot sees. On a phone held upright, the board turns a quarter turn so the houses are big enough to tap.
+- **Replays:** watch any finished game again on the same animated board: step, scrub a timeline that shows who was ahead, or jump from the move list. Share it as a short link that opens on any device, no account or server needed.
+- **Works offline, installs like an app:** a service worker keeps the whole game, bots included, on the device; phones get a bottom tab bar, the board always leaves room for the controls, and a phone turned sideways puts the controls beside the board. [ADR-0012](docs/decisions/ADR-0012-replays-offline-app-and-every-screen.md)
 - **Learning and helpers:** a five-move tutorial on real positions ([play it](https://robertgeraldsenasin.github.io/hasik/#/learn)), a preview that marks every pit a move will touch and what it wins before you commit, hints that score every legal move, undo, a game that survives a reload, a record per opponent and synthesized sound. Research and measurements behind the design: [docs/design/ui-research.md](docs/design/ui-research.md).
 
 ## Results
@@ -133,8 +135,8 @@ flowchart LR
 | Golden | Perft counts at depths 0-6 lock the move generator |
 | Search | Alpha-beta = classic minimax; pruning, ordering and the TT never change the root value |
 | Statistics | Glickman's Glicko-2 example; hand-computed SPRT values |
-| Web | The move preview and its path agree with the engine on every legal move of many positions; every tutorial lesson does what its text says; long moves stay within their time budget; portrait and landscape layouts never overlap houses; a saved game is restored only if every move replays legally; hint mode scores a game-ending move exactly |
-| End-to-end | Playwright, on the production build: three moves against level 3; preview, hint, undo and resume after a reload; shortcuts ignore modifier keys; a new game mid-animation; the full tutorial; aim-then-sow on a phone viewport |
+| Web | Replay links round-trip every game and reject tampered ones; the board is fitted to every screen; the move preview and its path agree with the engine on every legal move of many positions; every tutorial lesson does what its text says; long moves stay within their time budget; portrait and landscape layouts never overlap houses; a saved game is restored only if every move replays legally; hint mode scores a game-ending move exactly |
+| End-to-end | Playwright, on the production build: three moves against level 3; preview, hint, undo and resume after a reload; shortcuts ignore modifier keys; a new game mid-animation; the full tutorial; aim-then-sow on a phone viewport; watch, step and share a finished game and open the link on a fresh device; play offline after install; no sideways scroll and New game on screen on four device sizes |
 | Strength | The SPRT gate on every engine pull request |
 
 ## Decisions

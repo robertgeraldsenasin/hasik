@@ -60,6 +60,7 @@ import {
 } from '../game/save';
 import { replayUrl } from '../game/replay-code';
 import { createWakeLock, shareOrCopy, vibrate } from '../ui/device';
+import { notice } from '../ui/notice';
 import { ICONS, emblem, youMark } from '../ui/icons';
 import { BotWorkerClient, CancelledError } from '../worker/client';
 import { helpDialogHtml } from './help';
@@ -97,6 +98,8 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
     sound: true,
     seenHelp: false,
     view: 'tilt',
+    oneTap: false,
+    haptics: true,
   };
   let settings = parseSettings(store.get(KEYS.settings), defaults, OPPONENT_IDS, [...SPEEDS]);
   const params = new URLSearchParams(location.search);
@@ -115,8 +118,8 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
   const worker = new BotWorkerClient();
   const sound = createSound(settings.sound);
   const wake = createWakeLock();
-  /** Haptics follow the sound switch: muting the game also stops the buzzing. */
-  const buzz = (kind: Parameters<typeof vibrate>[0]) => vibrate(kind, sound.enabled);
+  /** Vibration has its own switch in the New game dialog (ADR-0013). */
+  const buzz = (kind: Parameters<typeof vibrate>[0]) => vibrate(kind, settings.haptics);
   const wrap = $('board-wrap');
   const stage = $('board-stage');
   const help = $<HTMLDialogElement>('help');
@@ -168,6 +171,8 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
     return new Set(legalMoves(state));
   };
   const status = (text: string) => ($('status').textContent = text);
+  /** A real game (not a lesson) with moves played and no result yet. */
+  const gameInProgress = () => !inLesson() && moves.length > 0 && !state.over;
 
   function saveSettings() {
     settings = {
@@ -177,6 +182,8 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       sound: sound.enabled,
       seenHelp: settings.seenHelp,
       view: scene.view,
+      oneTap: settings.oneTap,
+      haptics: settings.haptics,
     };
     store.set(KEYS.settings, JSON.stringify(settings));
   }
@@ -237,7 +244,7 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       // Touch has no hover, so the first tap aims (showing where the move ends)
       // and a second tap on the same house sows. Mouse and keyboard sow at once.
       const touch = lastPointer === 'touch' && e.detail > 0;
-      if (touch && !(armed && hover === slot)) {
+      if (touch && !settings.oneTap && !(armed && hover === slot)) {
         if (!playableNow().has(slot)) return;
         armed = true;
         sound.tap();
@@ -525,6 +532,9 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
   }
 
   async function humanMove(house: number) {
+    // Playing on in the new game means keeping it: the undo offer goes away.
+    dismissUndo?.();
+    dismissUndo = null;
     if (inLesson()) return void lessonMove(house);
     if (!humanTurn() || !isLegalMove(state, house)) return;
     if (await play(house, 'You')) void next();
@@ -757,6 +767,7 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
         newGame(nextOpp.id, human);
       };
     }
+    $('r-swap').textContent = human === 0 ? 'Rematch, bot sows first' : 'Rematch, you sow first';
     const copyBtn = $<HTMLButtonElement>('r-copy');
     copyBtn.textContent = 'Share result';
     copyBtn.onclick = async () => {
@@ -996,6 +1007,12 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
     }
     for (const input of Array.from(setup.querySelectorAll<HTMLInputElement>('input[name="side"]')))
       input.checked = input.value === String(human);
+    setup.querySelector<HTMLInputElement>('input[name="oneTap"]')!.checked = settings.oneTap;
+    setup.querySelector<HTMLInputElement>('input[name="haptics"]')!.checked = settings.haptics;
+    const warn = $('setup-abandon');
+    warn.hidden = !gameInProgress();
+    if (gameInProgress())
+      warn.textContent = `Starting a new game ends your game against ${botName()}, ${moves.length} moves in. It won't count, and you can undo for a few seconds.`;
     if (typeof setup.showModal === 'function' && !setup.open) setup.showModal();
     setup.querySelector<HTMLButtonElement>('[data-testid="start-game"]')!.focus();
   }
@@ -1009,8 +1026,75 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
       lesson = -1;
       $('coach').hidden = true;
     }
+    // Keep the game being left, so starting a new one by mistake can be undone.
+    const left = gameInProgress()
+      ? {
+          opponentId: opponent.id,
+          game: { seed, human, moves: [...moves], positions: [...positions], assisted },
+        }
+      : null;
     newGame(opp, side);
+    if (left) offerUndoNewGame(left);
+    showBoard();
   });
+  /**
+   * Closing a dialog hands focus back to the button that opened it, and the
+   * browser scrolls to that button; on a phone that leaves a fresh board half
+   * off screen. Bring the board back once focus has settled.
+   */
+  function showBoard() {
+    window.setTimeout(() => {
+      const top = root.querySelector('.arena')!.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight / 3)
+        window.scrollTo({
+          top: window.scrollY + top - 8,
+          behavior: reducedMotion() ? 'auto' : 'smooth',
+        });
+    }, 0);
+  }
+  // Options apply at once, whether the dialog is then started or cancelled.
+  for (const name of ['oneTap', 'haptics'] as const) {
+    setup
+      .querySelector<HTMLInputElement>(`input[name="${name}"]`)!
+      .addEventListener('change', (e) => {
+        settings = { ...settings, [name]: (e.target as HTMLInputElement).checked };
+        saveSettings();
+        if (name === 'haptics' && settings.haptics) vibrate('tap', true);
+      });
+  }
+  if (!('vibrate' in navigator))
+    setup.querySelector<HTMLElement>('[data-pref="haptics"]')!.hidden = true;
+
+  let dismissUndo: (() => void) | null = null;
+  function offerUndoNewGame(left: {
+    opponentId: string;
+    game: {
+      seed: number;
+      human: Player;
+      moves: number[];
+      positions: GameState[];
+      assisted: boolean;
+    };
+  }) {
+    const name = OPPONENTS.find((o) => o.id === left.opponentId)!.name;
+    dismissUndo = notice(
+      `New game started. Your game against ${name} was put aside.`,
+      {
+        label: 'Undo',
+        run: () => {
+          dismissUndo = null;
+          opponent = OPPONENTS.find((o) => o.id === left.opponentId) ?? opponent;
+          startFrom(left.game);
+          saveSettings();
+          saveGame();
+          toast(`Back to your game against ${name}.`);
+          showBoard();
+          void next();
+        },
+      },
+      9000,
+    );
+  }
 
   function openHelp() {
     // First visit: the tutorial is the main way in. Later: the card is a quick reference.
@@ -1076,6 +1160,10 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
   $('r-again').onclick = () => {
     result.close();
     newGame();
+  };
+  $('r-swap').onclick = () => {
+    result.close();
+    newGame(opponent.id, human === 0 ? 1 : 0);
   };
   $('r-change').onclick = () => {
     result.close();
@@ -1160,6 +1248,7 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
   return () => {
     token++;
     worker.cancel();
+    dismissUndo?.();
     scene.destroy();
     wake.destroy();
     ro.disconnect();
@@ -1271,6 +1360,12 @@ function template(): string {
           <label data-testid="you-first"><input type="radio" name="side" value="0" /> <span>You</span></label>
           <label data-testid="bot-first"><input type="radio" name="side" value="1" /> <span>The bot</span></label>
         </fieldset>
+        <fieldset class="prefs">
+          <legend>Options</legend>
+          <label class="pref touch-only" data-testid="pref-one-tap"><input type="checkbox" name="oneTap" /> <span>Sow with one tap<small>Skip the tap that shows where a move ends</small></span></label>
+          <label class="pref" data-pref="haptics"><input type="checkbox" name="haptics" /> <span>Vibration<small>A short buzz for captures, extra turns and the end</small></span></label>
+        </fieldset>
+        <p class="setup-abandon" id="setup-abandon" role="note" hidden></p>
         <div class="setup-actions">
           <button class="btn quiet" value="cancel">Cancel</button>
           <button class="btn primary" value="start" data-testid="start-game">Start game</button>
@@ -1286,6 +1381,7 @@ function template(): string {
       <p class="muted small" id="r-note"></p>
       <div class="result-actions">
         <button id="r-again" class="btn primary" type="button">Rematch</button>
+        <button id="r-swap" class="btn" type="button" data-testid="rematch-swap"></button>
         <button id="r-next" class="btn" type="button" hidden></button>
         <button id="r-change" class="btn" type="button">Change opponent</button>
         <button id="r-watch" class="btn" type="button" data-testid="watch-replay">Watch replay</button>

@@ -26,6 +26,10 @@ export interface Settings {
   readonly seenHelp: boolean;
   /** 'tilt' is the 2.5D table view, 'flat' looks straight down at the board. */
   readonly view: 'tilt' | 'flat';
+  /** Touch: sow on the first tap instead of aim-then-sow (ADR-0013). */
+  readonly oneTap: boolean;
+  /** Short vibrations for captures, extra turns and the end of a game. */
+  readonly haptics: boolean;
 }
 
 export interface SavedGame {
@@ -90,6 +94,8 @@ export function parseSettings(
     sound: typeof raw.sound === 'boolean' ? raw.sound : defaults.sound,
     seenHelp: typeof raw.seenHelp === 'boolean' ? raw.seenHelp : defaults.seenHelp,
     view: raw.view === 'tilt' || raw.view === 'flat' ? raw.view : defaults.view,
+    oneTap: typeof raw.oneTap === 'boolean' ? raw.oneTap : defaults.oneTap,
+    haptics: typeof raw.haptics === 'boolean' ? raw.haptics : defaults.haptics,
   };
 }
 

@@ -77,6 +77,8 @@ describe('saved settings', () => {
     sound: true,
     seenHelp: false,
     view: 'tilt',
+    oneTap: false,
+    haptics: true,
   };
   const ids = ['level-1', 'level-3', 'mcts'];
   const speeds = ['slow', 'normal', 'instant'];
@@ -100,6 +102,26 @@ describe('saved settings', () => {
       sound: false,
     });
   });
+  it('keeps the one-tap and vibration options, and rejects anything but true or false', () => {
+    const on = JSON.stringify({ oneTap: true, haptics: false });
+    expect(parseSettings(on, defaults, ids, speeds)).toEqual({
+      ...defaults,
+      oneTap: true,
+      haptics: false,
+    });
+    for (const bad of [1, 'true', null, {}]) {
+      const text = JSON.stringify({ oneTap: bad, haptics: bad });
+      const s = parseSettings(text, defaults, ids, speeds);
+      expect(s.oneTap).toBe(false);
+      expect(s.haptics).toBe(true);
+    }
+    // Settings saved before these options existed load with the defaults.
+    const old = JSON.stringify({ opponentId: 'level-1', sound: false });
+    expect(parseSettings(old, defaults, ids, speeds)).toMatchObject({
+      oneTap: false,
+      haptics: true,
+    });
+  });
   it('remembers the flat view, and settings saved before the view existed still load', () => {
     expect(parseSettings(JSON.stringify({ view: 'flat' }), defaults, ids, speeds).view).toBe(
       'flat',
@@ -118,6 +140,8 @@ describe('saved settings', () => {
       sound: true,
       seenHelp: true,
       view: 'tilt',
+      oneTap: false,
+      haptics: true,
     });
   });
 });

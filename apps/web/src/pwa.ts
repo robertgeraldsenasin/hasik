@@ -8,38 +8,11 @@
  * saved anyway, ADR-0009.)
  */
 import { registerSW } from 'virtual:pwa-register';
-import { ICONS } from './ui/icons';
+import { notice } from './ui/notice';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-function notice(text: string, action?: { label: string; run: () => void }, ms?: number) {
-  document.querySelector('.app-notice')?.remove();
-  const bar = document.createElement('div');
-  bar.className = 'app-notice';
-  bar.setAttribute('role', 'status');
-  const span = document.createElement('span');
-  span.textContent = text;
-  bar.append(span);
-  if (action) {
-    const b = document.createElement('button');
-    b.className = 'btn primary';
-    b.type = 'button';
-    b.textContent = action.label;
-    b.onclick = action.run;
-    bar.append(b);
-  }
-  const close = document.createElement('button');
-  close.className = 'icon-close';
-  close.type = 'button';
-  close.setAttribute('aria-label', 'Dismiss');
-  close.innerHTML = ICONS.close;
-  close.onclick = () => bar.remove();
-  bar.append(close);
-  document.body.append(bar);
-  if (ms) setTimeout(() => bar.remove(), ms);
 }
 
 const standalone = () =>

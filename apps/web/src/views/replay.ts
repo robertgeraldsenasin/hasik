@@ -72,6 +72,8 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
     sound: true,
     seenHelp: true,
     view: 'tilt' as const,
+    oneTap: false,
+    haptics: true,
   };
   const settings = parseSettings(store.get(KEYS.settings), defaults, OPPONENT_IDS, [...SPEEDS]);
 
@@ -91,7 +93,7 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
   scene.onScoop = (relay) => sound.scoop(relay);
   scene.onCapture = (k) => {
     sound.capture(k);
-    vibrate('capture', sound.enabled);
+    vibrate('capture', settings.haptics);
   };
   scene.onCounts = (counts) => showScores(counts);
 

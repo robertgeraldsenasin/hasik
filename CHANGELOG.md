@@ -6,6 +6,23 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+Play comforts ([ADR-0013](docs/decisions/ADR-0013-play-comforts.md)).
+
+### Added
+
+- Starting a new game while one is in progress says so in the New game dialog, and a bar then
+  offers **Undo** for a few seconds to bring the old game back exactly.
+- Options in the New game dialog: **Sow with one tap** on touch screens (skips the aim tap, off by
+  default) and **Vibration**, now a switch of its own instead of following Sound.
+- **Rematch, swap sides** on the result screen.
+- On narrow phones every control in the dock has a small label under its icon.
+
+### Fixed
+
+- The notice bar (updates, offline, undo) could shrink to half the screen and wrap one word per line.
+- After starting a new game on a phone, the page stayed scrolled down to the New game button instead
+  of showing the fresh board.
+
 Replays, an offline installable app, and a layout for every screen
 ([ADR-0012](docs/decisions/ADR-0012-replays-offline-app-and-every-screen.md)).
 

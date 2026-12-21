@@ -95,7 +95,8 @@ Option 2 in all three cases.
   offers Try again.
 - `ui/device.ts`:
   - Haptics on captures, your extra turns and the end of a game. They follow the Sound switch, and
-    on Safari, which has no Vibration API, they do nothing.
+    on Safari, which has no Vibration API, they do nothing. (Changed by ADR-0013: vibration now
+    has its own switch.)
   - A screen wake lock while a game is in progress, retaken when the tab becomes visible again.
   - The system share sheet on touch devices, the clipboard elsewhere.
 - Each feature quietly does nothing where a browser lacks it.

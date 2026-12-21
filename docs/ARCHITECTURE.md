@@ -124,6 +124,7 @@ flowchart LR
 | `views/replay.ts`      | Replay viewer: step, play, scrub, move list, share                                              | e2e: watch, step, share, open on a fresh device                    |
 | `board/fit.ts`         | Board size from the height left free on this screen; side layout on short landscape screens     | unit + e2e on four device sizes                                    |
 | `ui/device.ts`         | Haptics, screen wake lock, share sheet or clipboard; each one optional                          | e2e (share via clipboard)                                          |
+| `ui/notice.ts`         | Bar with one action: Reload for updates, Undo after a new game (ADR-0013)                       | e2e: undo a new game                                               |
 | `pwa.ts`               | Service worker registration, install button, update bar (vite-plugin-pwa)                       | e2e: offline play after install                                    |
 
 ### The game loop

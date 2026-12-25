@@ -19,5 +19,6 @@ supersedes the old one rather than editing history.
 | [0012](ADR-0012-replays-offline-app-and-every-screen.md) | Replay viewer and share links, offline installable app, a layout for every screen | Accepted (haptics switch changed by 0013) |
 | [0013](ADR-0013-play-comforts.md) | Undoable new game, labelled phone controls, one-tap sowing and a vibration switch | Accepted |
 | [0014](ADR-0014-game-review.md) | Game review: the engine grades every move by winning chances given up | Accepted |
+| [0015](ADR-0015-visual-language.md) | A visual language of its own: the lamplit table and the scorekeeper's papers | Accepted |
 
 Template: [ADR-template.md](ADR-template.md).

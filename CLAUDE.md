@@ -25,6 +25,14 @@ Turborepo, TypeScript strict. Spec: docs/spec/. Decisions: docs/decisions/. Guid
 - README numbers are generated from results/ by scripts/gen-readme-tables.ts.
 - Constraint C1 (hand-written core) is retired: see docs/decisions/ADR-0004.
 
+## Look and feel
+
+- Follow docs/design/visual-language.md for anything visible in apps/web. Two surfaces only: the
+  dark floor (board, seats, unboxed tools) and manila paper (everything you read, in ink).
+- Never: pills, glass blur, coloured edge stripes, gradient text, uppercase labels, a new typeface,
+  a new colour without a meaning, motion that isn't a response to an action.
+- apps/web/test/design.test.ts enforces this. Fix the design, not the test.
+
 ## Definition of done
 
 pnpm verify passes, docs/ADR updated if a decision changed, no new warnings.

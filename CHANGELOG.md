@@ -6,6 +6,25 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+A visual language of its own ([ADR-0015](docs/decisions/ADR-0015-visual-language.md),
+[docs/design/visual-language.md](docs/design/visual-language.md)).
+
+### Changed
+
+- The whole interface around the board was redesigned. The side panel is a ruled manila scorebook
+  with move numbers in a red margin; dialogs, the tutorial, notices, the leaderboard and How it
+  works are sheets of the same paper; tools on the floor are an icon and a word with no box.
+- Typefaces: Alegreya and Alegreya Sans, self-hosted and available offline.
+- Choices are marked by hand: a highlighter over the chosen opponent, a pen circle round the chosen
+  side, strength counted in shells. Review marks and warnings are in red pen.
+- Motion answers actions: a new move is written into the scorebook, a score ticks up, a sheet is
+  put down. All of it is off under reduced motion.
+
+### Added
+
+- `apps/web/test/design.test.ts` fails the build on pills, glass blur, edge stripes, gradient text,
+  uppercase labels, unlisted corner radii or a new typeface.
+
 Game review ([ADR-0014](docs/decisions/ADR-0014-game-review.md)).
 
 ### Added

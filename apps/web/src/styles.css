@@ -1297,23 +1297,25 @@ code {
     grid-column: 1 / -1;
     justify-content: center;
   }
-  .replay-dock .tool span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
   .replay-dock .tool {
     min-width: 48px;
     justify-content: center;
   }
-  .replay-dock .tool.primary span {
-    position: static;
-    width: auto;
-    height: auto;
-    clip: auto;
+  /* Review, speed, share and rematch: icon with a small label, four across. */
+  .replay-dock > .tool {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 6px 2px 5px;
+  }
+  .replay-dock > .tool span {
+    font-size: 0.66rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
 }
 @media (pointer: coarse) {
@@ -1869,4 +1871,103 @@ main {
 }
 .setup-abandon[hidden] {
   display: none;
+}
+
+/* ---------------------------------------------------------------- game review */
+.review-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border-left: 4px solid var(--line);
+  background: var(--surface-2);
+  font-size: 0.95rem;
+}
+.review-note[hidden] {
+  display: none;
+}
+.review-note[data-grade='best'] {
+  border-left-color: #7fd18b;
+}
+.review-note[data-grade='inaccuracy'] {
+  border-left-color: #e9c46a;
+}
+.review-note[data-grade='mistake'] {
+  border-left-color: #f4a261;
+}
+.review-note[data-grade='blunder'] {
+  border-left-color: #ff6b5e;
+}
+.grade {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-align: center;
+  color: #1d140d;
+}
+/* Inside the move list the row's own colour would win; keep the mark dark on its chip. */
+.replay-log li button .grade,
+.review-table .grade {
+  color: #1d140d;
+}
+.grade-inaccuracy {
+  background: #e9c46a;
+}
+.grade-mistake {
+  background: #f4a261;
+}
+.grade-blunder {
+  background: #ff6b5e;
+}
+.review-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.review-table th,
+.review-table td {
+  padding: 6px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.review-table tbody th,
+.review-table thead td {
+  text-align: left;
+  font-weight: 400;
+}
+.review-table thead th {
+  font-weight: 600;
+}
+#review-body progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--you);
+}
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--you);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lead-chart .eval {
+  stroke: rgba(247, 234, 211, 0.75);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.lead-chart .key-ticks line {
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.lead-chart .key-ticks .you {
+  stroke: var(--you);
+}
+.lead-chart .key-ticks .bot {
+  stroke: var(--bot);
 }

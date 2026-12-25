@@ -85,18 +85,28 @@ export function buildReplay(
   return { record, positions, results, log, lead, leadChanges, final };
 }
 
+/** The scale for a chart line: its largest swing, and never less than 4 shells. */
+export const chartPeak = (...lines: readonly (readonly number[])[]): number =>
+  Math.max(4, ...lines.flatMap((l) => l.map((v) => Math.abs(v))));
+
 /**
  * Points for the lead chart: x from 0 to 1 across the game, y from 0 (human far
  * ahead) to 1 (opponent far ahead), 0.5 when level. Scaled to the largest lead.
  */
-export function leadPath(lead: readonly number[], width: number, height: number): string {
+export function leadPath(
+  lead: readonly number[],
+  width: number,
+  height: number,
+  /** Largest value on the scale, to draw two lines on the same one. Default: this line's own. */
+  scale?: number,
+): string {
   if (lead.length === 0) return '';
-  const peak = Math.max(4, ...lead.map((v) => Math.abs(v)));
+  const peak = scale ?? chartPeak(lead);
   const n = Math.max(1, lead.length - 1);
   return lead
     .map((v, i) => {
       const x = (i / n) * width;
-      const y = height / 2 - (v / peak) * (height / 2 - 2);
+      const y = height / 2 - (Math.max(-peak, Math.min(peak, v)) / peak) * (height / 2 - 2);
       return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
     })
     .join(' ');

@@ -48,3 +48,10 @@ export const OPPONENT_IDS = OPPONENTS.map((o) => o.id);
 
 export const opponentById = (id: string): Opponent | undefined =>
   OPPONENTS.find((o) => o.id === id);
+
+/**
+ * The search behind Hint and the game review: every legal move searched with
+ * this fixed budget. One spec for both, so a hint during a game and the review
+ * afterwards always agree, and the same position always gets the same scores.
+ */
+export const ANALYSIS_SPEC = 'minimax:nodes=30000';

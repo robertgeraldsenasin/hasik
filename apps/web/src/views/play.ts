@@ -32,7 +32,7 @@ import { fitBoard, measureReserved } from '../board/fit';
 import { SPEEDS, SPEED_SCALE, type Speed, estimateMoveMs } from '../board/pacing';
 import { BoardScene, type PreviewMarks } from '../board/scene';
 import { LESSONS, lessonCopy } from '../game/lessons';
-import { OPPONENTS, OPPONENT_IDS, type Opponent } from '../game/opponents';
+import { ANALYSIS_SPEC, OPPONENTS, OPPONENT_IDS, type Opponent } from '../game/opponents';
 import {
   type LogEntry,
   describeMove,
@@ -73,7 +73,7 @@ const SPEED_LABEL: Readonly<Record<Speed, string>> = {
 };
 
 /** Hint mode searches each legal move with a fixed node budget: deterministic and quick. */
-const HINT_SPEC = 'minimax:nodes=30000';
+const HINT_SPEC = ANALYSIS_SPEC;
 const PLAY_URL = 'https://robertgeraldsenasin.github.io/hasik/';
 const WIN_LINE = Math.floor(TOTAL_SHELLS / 2) + 1; // 50 of 98
 

@@ -9,17 +9,32 @@
  * move in the list jumps straight to that position. Every animation carries a
  * token, like the play page, so jumping in the middle of one cancels it cleanly.
  */
-import { applyMoveTraced, initialState } from '@hasik/engine';
+import { applyMoveTraced, encodePosition, initialState } from '@hasik/engine';
 import { createSound } from '../audio/sound';
 import { fitBoard, measureReserved } from '../board/fit';
 import { SPEEDS, SPEED_SCALE, type Speed } from '../board/pacing';
 import { BoardScene } from '../board/scene';
-import { OPPONENTS, OPPONENT_IDS, opponentById } from '../game/opponents';
-import { type GameRecord, decodeReplay, replayUrl } from '../game/replay-code';
-import { type ReplayModel, buildReplay, leadPath } from '../game/replay-model';
+import { ANALYSIS_SPEC, OPPONENTS, OPPONENT_IDS, opponentById } from '../game/opponents';
+import { houseNumber, shortScore, sideLetter } from '../game/notation';
+import { type GameRecord, decodeReplay, encodeReplay, replayUrl } from '../game/replay-code';
+import { type ReplayModel, buildReplay, chartPeak, leadPath } from '../game/replay-model';
+import {
+  GRADE_MARK,
+  type MoveReview,
+  describeReview,
+  evalLine,
+  reviewGame,
+  summarize,
+} from '../game/review';
 import { KEYS, parseLastGame, parseSettings, store } from '../game/save';
 import { createWakeLock, shareOrCopy, vibrate } from '../ui/device';
 import { ICONS, emblem, youMark } from '../ui/icons';
+import { BotWorkerClient, CancelledError } from '../worker/client';
+
+const CHART_W = 1000;
+const CHART_H = 56;
+/** Finished reviews, kept while the app is open: coming back to a replay doesn't redo the work. */
+const reviewCache = new Map<string, MoveReview[]>();
 
 const SPEED_LABEL: Readonly<Record<Speed, string>> = {
   slow: 'Slow',
@@ -169,12 +184,174 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
       playing ? 'Pause' : index === n ? 'Replay from the start' : 'Play',
     );
     $('speed-label').textContent = SPEED_LABEL[speed];
+    // With a review: the engine's score on every house the player to move could sow.
+    const here = reviews && !playing ? reviews[index] : undefined;
     scene.setMarks({
       lastMove: last ? { slot: record.moves[index - 1]!, player: last.mover } : null,
       playable: new Set(),
+      hints: new Map(
+        (here?.options ?? []).map((o) => [
+          o.move,
+          { label: shortScore(o.score), best: o.score === here!.options[0]!.score },
+        ]),
+      ),
     });
-    wake.want(playing);
+    const note = $('review-note');
+    const about = index > 0 ? graded[index - 1] : undefined;
+    note.hidden = !about;
+    if (about) {
+      note.textContent = describeReview(about);
+      note.dataset.grade = about.grade;
+    }
+    wake.want(playing || reviewing);
   }
+
+  // ---- Review: the engine grades every move (game/review.ts, ADR-0014).
+  /** Moves graded so far (fills in while a review runs). */
+  const graded: (MoveReview | undefined)[] = [];
+  let reviews: MoveReview[] | null = null;
+  let reviewing = false;
+  let analyst: BotWorkerClient | null = null;
+  const cacheKey = (() => {
+    try {
+      return encodeReplay(record);
+    } catch {
+      return null;
+    }
+  })();
+
+  function badge(r: MoveReview) {
+    graded[r.index] = r;
+    const mark = GRADE_MARK[r.grade];
+    const btn = root.querySelector<HTMLElement>(`#replay-log button[data-i="${r.index}"]`);
+    if (!btn || !mark || btn.querySelector('.grade')) return;
+    const el = document.createElement('span');
+    el.className = `grade grade-${r.grade}`;
+    el.textContent = mark;
+    el.title = describeReview(r);
+    el.setAttribute('aria-label', describeReview(r));
+    btn.append(' ', el);
+  }
+
+  function showReview(all: MoveReview[]) {
+    reviews = all;
+    all.forEach(badge);
+    const sum = summarize(all, record.human);
+    const line = evalLine(
+      all,
+      model.positions,
+      record.human,
+      model.final ? model.final.you - model.final.them : null,
+    );
+    // Both lines on one scale, capped at 49 shells: past that the game is decided anyway.
+    const peak = Math.min(49, chartPeak(model.lead, line));
+    $('lead-path').setAttribute('d', leadPath(model.lead, CHART_W, CHART_H, peak));
+    $('eval-path').setAttribute('d', leadPath(line, CHART_W, CHART_H, peak));
+    $('key-ticks').innerHTML = sum.keyMoments
+      .map((k) => {
+        const x = (((k + 1) / Math.max(1, n)) * CHART_W).toFixed(1);
+        return `<line class="${all[k]!.mover === record.human ? 'you' : 'bot'}" x1="${x}" x2="${x}" y1="${CHART_H - 12}" y2="${CHART_H - 1}" />`;
+      })
+      .join('');
+    root.querySelector('.replay')!.classList.add('reviewed');
+
+    const row = (label: string, a: string | number, b: string | number) =>
+      `<tr><th scope="row">${label}</th><td>${a}</td><td>${b}</td></tr>`;
+    const h = sum.human;
+    const o = sum.opponent;
+    const worst = sum.worst;
+    $('review-body').innerHTML = `
+      <table class="review-table" data-testid="review-table">
+        <thead><tr><td></td><th scope="col">${esc(humanName)}</th><th scope="col" lang="tl">${esc(opp.name)}</th></tr></thead>
+        <tbody>
+          ${row('Best moves', `${h.best} of ${h.choices}`, `${o.best} of ${o.choices}`)}
+          ${row('Inaccuracies <span class="grade grade-inaccuracy">?!</span>', h.inaccuracies, o.inaccuracies)}
+          ${row('Mistakes <span class="grade grade-mistake">?</span>', h.mistakes, o.mistakes)}
+          ${row('Blunders <span class="grade grade-blunder">??</span>', h.blunders, o.blunders)}
+          ${row('Accuracy', `${h.accuracy}%`, `${o.accuracy}%`)}
+        </tbody>
+      </table>
+      ${
+        worst
+          ? `<p>Costliest move: <button type="button" class="linklike" id="goto-worst" data-testid="goto-worst">move ${worst.index + 1}, ${worst.mover === record.human ? esc(humanName) : esc(opp.name)} ${sideLetter(worst.mover)}${houseNumber(worst.played)}</button>.</p>`
+          : '<p>Nobody gave anything away: every move matched the engine.</p>'
+      }
+      <p class="muted small">Numbers on the houses are the engine's score for each move available there; gold is its choice. The dashed line is its forecast of the final margin. Short ticks under the chart mark mistakes and blunders. Moves are graded by the winning chances they gave up, so a slip in a game already decided counts for little.</p>`;
+    const go = root.querySelector<HTMLButtonElement>('#goto-worst');
+    if (go && worst) go.onclick = () => showMoment(worst.index);
+
+    const btn = $<HTMLButtonElement>('review');
+    btn.disabled = sum.keyMoments.length === 0;
+    btn.innerHTML = `${ICONS.flag}<span>${sum.keyMoments.length ? 'Next mistake' : 'No mistakes'}</span>`;
+    btn.onclick = () => {
+      const next = sum.keyMoments.find((k) => k >= index) ?? sum.keyMoments[0];
+      if (next !== undefined) showMoment(next);
+    };
+    render();
+  }
+
+  /** Show the position before move k with the engine's scores, pause, then play the move. */
+  function showMoment(k: number) {
+    playing = false;
+    jump(k);
+    // The link to a moment can sit far below the board on a phone: bring the board back.
+    const top = root.querySelector('.arena')!.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight / 3)
+      window.scrollTo({ top: window.scrollY + top - 8, behavior: 'auto' });
+    const my = token;
+    void wait(scene.reducedMotion ? 0 : 1100, my).then((ok) => {
+      if (ok) void stepForward();
+    });
+  }
+
+  async function runReview() {
+    if (reviewing || reviews || n === 0) return;
+    const cached = cacheKey ? reviewCache.get(cacheKey) : undefined;
+    $('review-panel').hidden = false;
+    if (cached) {
+      showReview(cached);
+      return;
+    }
+    reviewing = true;
+    const btn = $<HTMLButtonElement>('review');
+    btn.disabled = true;
+    const label = btn.querySelector('span')!;
+    $('review-body').innerHTML =
+      `<p id="review-progress-text">The engine is checking every move…</p><progress id="review-progress" max="${n}" value="0"></progress>`;
+    analyst = new BotWorkerClient();
+    const client = analyst;
+    try {
+      const all = await reviewGame(
+        model.positions,
+        record.moves,
+        async (p, i) => (await client.analyze(encodePosition(p), ANALYSIS_SPEC, i + 1)).moves,
+        (r, done, total) => {
+          badge(r);
+          label.textContent = `${done} / ${total}`;
+          const bar = root.querySelector<HTMLProgressElement>('#review-progress');
+          if (bar) bar.value = done;
+          if (r.index === index - 1) render();
+        },
+      );
+      if (dead) return;
+      if (cacheKey) reviewCache.set(cacheKey, all);
+      reviewing = false;
+      showReview(all);
+    } catch (e) {
+      if (dead || e instanceof CancelledError) return;
+      reviewing = false;
+      btn.disabled = false;
+      label.textContent = 'Review';
+      $('review-body').innerHTML =
+        `<p>The review stopped (<span id="review-error"></span>). The moves checked so far keep their marks.</p>`;
+      $('review-error').textContent = e instanceof Error ? e.message : String(e);
+      render();
+    } finally {
+      client.cancel();
+      analyst = null;
+    }
+  }
+  let dead = false;
 
   /** Show a position at once, cancelling any animation. */
   function jump(to: number) {
@@ -193,7 +370,11 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
     const before = model.positions[index]!;
     const move = record.moves[index]!;
     const scale = SPEED_SCALE[speed];
-    scene.setMarks({ lastMove: { slot: move, player: before.toMove }, playable: new Set() });
+    scene.setMarks({
+      lastMove: { slot: move, player: before.toMove },
+      playable: new Set(),
+      hints: new Map(), // the scores belong to the position being left
+    });
     if (scale > 0) {
       const ok = await scene.playMove(before, applyMoveTraced(before, move).events, scale);
       if (!ok || my !== token) return false;
@@ -265,6 +446,7 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
     playing = false;
     jump(Number(b.dataset.i) + 1);
   });
+  $('review').onclick = () => void runReview();
   const shareBtn = $<HTMLButtonElement>('share');
   shareBtn.onclick = async () => {
     const url = replayUrl(record, location.href);
@@ -341,6 +523,8 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
   return () => {
     token++;
     playing = false;
+    dead = true;
+    analyst?.cancel();
     scene.destroy();
     wake.destroy();
     ro.disconnect();
@@ -362,8 +546,8 @@ function template(
   const subtitle = f
     ? `${f.outcome === 'win' ? `${humanName === 'You' ? 'You won' : 'Player won'}` : f.outcome === 'loss' ? `${esc(oppName)} won` : 'Drawn'} ${f.you}–${f.them} in ${n} moves`
     : `${n} moves, unfinished`;
-  const W = 1000;
-  const H = 56;
+  const W = CHART_W;
+  const H = CHART_H;
   const markers = m.leadChanges
     .map(
       (i) =>
@@ -406,7 +590,9 @@ function template(
         <svg class="lead-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
           <line class="zero" x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" />
           <g class="changes">${markers}</g>
-          <path d="${leadPath(m.lead, W, H)}" />
+          <g class="key-ticks" id="key-ticks"></g>
+          <path class="eval" id="eval-path" d="" />
+          <path id="lead-path" d="${leadPath(m.lead, W, H)}" />
         </svg>
         <span class="lead-label lead-you" aria-hidden="true">${esc(humanName)} ahead</span>
         <span class="lead-label lead-bot" aria-hidden="true">${esc(oppName)} ahead</span>
@@ -414,6 +600,7 @@ function template(
         <input id="scrub" type="range" min="0" max="${n}" step="1" value="0" data-testid="scrub" />
       </div>
       <p id="status" class="status" role="status" aria-live="polite" data-testid="replay-status"></p>
+      <p id="review-note" class="review-note" data-testid="review-note" hidden></p>
       <div class="dock replay-dock" role="toolbar" aria-label="Replay controls">
         <span class="transport">
           <button id="start" class="tool" type="button" aria-label="Start of the game">${ICONS.first}</button>
@@ -424,19 +611,24 @@ function template(
           <span class="counter" id="counter" aria-hidden="true"></span>
         </span>
         <span class="dock-gap"></span>
+        <button id="review" class="tool" type="button" data-testid="review"${n ? '' : ' disabled'}>${ICONS.review}<span>Review</span></button>
         <button id="speed" class="tool" type="button">${ICONS.speed}<span id="speed-label">Normal</span></button>
         <button id="share" class="tool" type="button" data-testid="replay-share">${ICONS.share}<span>Share</span></button>
         <button id="rematch" class="tool" type="button">${ICONS.newGame}<span>Play ${esc(oppName)}</span></button>
       </div>
       <p class="muted small" id="share-fallback"></p>
     </div>
-    <aside class="rail" aria-label="Moves">
+    <aside class="rail" aria-label="Moves and review">
+      <section id="review-panel" data-testid="review-panel" hidden>
+        <h2>Review</h2>
+        <div id="review-body"></div>
+      </section>
       <section>
         <h2>Moves</h2>
         ${n ? `<ol class="log replay-log" id="replay-log" data-testid="replay-log">${moves}</ol>` : '<p class="muted">No moves.</p><ol id="replay-log"></ol>'}
       </section>
       <section class="rail-foot">
-        <p class="muted small">Arrow keys step through the game, Space plays and pauses. The line above the slider shows who was ahead in the stores; ticks mark where the lead changed hands.</p>
+        <p class="muted small">Arrow keys step through the game, Space plays and pauses. Review asks the engine to check every move. The line above the slider shows who was ahead in the stores; ticks mark where the lead changed hands.</p>
       </section>
     </aside>
   </section>`;

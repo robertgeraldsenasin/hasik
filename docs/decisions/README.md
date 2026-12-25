@@ -18,5 +18,6 @@ supersedes the old one rather than editing history.
 | [0010](ADR-0010-game-ui-redesign.md) | Animated board scene, played tutorial, portrait layout for phones | Accepted |
 | [0012](ADR-0012-replays-offline-app-and-every-screen.md) | Replay viewer and share links, offline installable app, a layout for every screen | Accepted (haptics switch changed by 0013) |
 | [0013](ADR-0013-play-comforts.md) | Undoable new game, labelled phone controls, one-tap sowing and a vibration switch | Accepted |
+| [0014](ADR-0014-game-review.md) | Game review: the engine grades every move by winning chances given up | Accepted |
 
 Template: [ADR-template.md](ADR-template.md).

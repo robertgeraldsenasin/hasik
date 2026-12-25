@@ -6,6 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+Game review ([ADR-0014](docs/decisions/ADR-0014-game-review.md)).
+
+### Added
+
+- **Review** in the replay viewer: the engine checks every move of a finished game and marks
+  inaccuracies (`?!`), mistakes (`?`) and blunders (`??`) in the move list, graded by the winning
+  chances each move gave up. A summary gives each player's best-move count and accuracy.
+- With a review, the houses show the engine's score for every move available in the position on
+  screen, the timeline gains the engine's forecast of the final margin and a tick per mistake, and
+  **Next mistake** walks through the key moments.
+- On narrow phones the replay controls (Review, speed, Share, rematch) have labels.
+
+### Changed
+
+- Hint and the review share one search budget (`ANALYSIS_SPEC`), so they always agree.
+
 Play comforts ([ADR-0013](docs/decisions/ADR-0013-play-comforts.md)).
 
 ### Added

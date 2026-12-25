@@ -106,26 +106,27 @@ flowchart LR
   worker --> analyze[worker/analyze.ts<br/>hint scores]
 ```
 
-| Module                 | Does                                                                                            | Tested by                                                          |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `views/play.ts`        | Game loop, tutorial, seats and dock, opponent picker, dialogs, keyboard                         | e2e (Playwright), desktop and phone viewports                      |
-| `game/preview.ts`      | What a house would do: landing slot, extra turn, relays, captures, store gain                   | unit: agrees with the engine on every legal move of many positions |
-| `game/save.ts`         | Validated localStorage (settings, saved game, record); replay of saved moves; undo target       | unit: malformed input, illegal replays, streaks                    |
-| `game/notation.ts`     | Move text, score formatting, per-player stats, share text                                       | unit                                                               |
-| `worker/analyze.ts`    | Scores every legal move for hint mode                                                           | unit: exact score for a game-ending move                           |
-| `worker/client.ts`     | Request/response over `postMessage`; timeout; worker replacement; `CancelledError`              | e2e                                                                |
-| `board/layout.ts`      | Slot geometry in landscape and portrait, hit testing, stable shell spots                        | unit: opposite houses line up, no overlaps, tap sizes              |
-| `board/camera.ts`      | 2.5D projection: board space to screen for a tilted or overhead camera, fitted to the canvas    | unit: near is lower and bigger, lines stay level, everything fits  |
-| `board/pacing.ts`      | Time budget per move, relay and capture pauses, speed scale                                     | unit: long relays stay short, never slows down mid-move            |
-| `board/scene.ts`       | Animated scene: hand, drops, captures, preview beads, hint chips, bot telegraph                 | e2e, screenshots                                                   |
-| `game/lessons.ts`      | The five tutorial positions and their copy                                                      | unit: every lesson does what its text says                         |
-| `game/replay-code.ts`  | Replay links: a game packed into a short URL-safe code, validated through the engine (ADR-0012) | unit: round trips, tampered links rejected                         |
-| `game/replay-model.ts` | Positions, move log, lead per move and lead changes for the replay viewer                       | unit: final score matches the engine                               |
-| `views/replay.ts`      | Replay viewer: step, play, scrub, move list, share                                              | e2e: watch, step, share, open on a fresh device                    |
-| `board/fit.ts`         | Board size from the height left free on this screen; side layout on short landscape screens     | unit + e2e on four device sizes                                    |
-| `ui/device.ts`         | Haptics, screen wake lock, share sheet or clipboard; each one optional                          | e2e (share via clipboard)                                          |
-| `ui/notice.ts`         | Bar with one action: Reload for updates, Undo after a new game (ADR-0013)                       | e2e: undo a new game                                               |
-| `pwa.ts`               | Service worker registration, install button, update bar (vite-plugin-pwa)                       | e2e: offline play after install                                    |
+| Module                 | Does                                                                                                    | Tested by                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `views/play.ts`        | Game loop, tutorial, seats and dock, opponent picker, dialogs, keyboard                                 | e2e (Playwright), desktop and phone viewports                                                           |
+| `game/preview.ts`      | What a house would do: landing slot, extra turn, relays, captures, store gain                           | unit: agrees with the engine on every legal move of many positions                                      |
+| `game/save.ts`         | Validated localStorage (settings, saved game, record); replay of saved moves; undo target               | unit: malformed input, illegal replays, streaks                                                         |
+| `game/notation.ts`     | Move text, score formatting, per-player stats, share text                                               | unit                                                                                                    |
+| `worker/analyze.ts`    | Scores every legal move for hint mode                                                                   | unit: exact score for a game-ending move                                                                |
+| `worker/client.ts`     | Request/response over `postMessage`; timeout; worker replacement; `CancelledError`                      | e2e                                                                                                     |
+| `board/layout.ts`      | Slot geometry in landscape and portrait, hit testing, stable shell spots                                | unit: opposite houses line up, no overlaps, tap sizes                                                   |
+| `board/camera.ts`      | 2.5D projection: board space to screen for a tilted or overhead camera, fitted to the canvas            | unit: near is lower and bigger, lines stay level, everything fits                                       |
+| `board/pacing.ts`      | Time budget per move, relay and capture pauses, speed scale                                             | unit: long relays stay short, never slows down mid-move                                                 |
+| `board/scene.ts`       | Animated scene: hand, drops, captures, preview beads, hint chips, bot telegraph                         | e2e, screenshots                                                                                        |
+| `game/lessons.ts`      | The five tutorial positions and their copy                                                              | unit: every lesson does what its text says                                                              |
+| `game/replay-code.ts`  | Replay links: a game packed into a short URL-safe code, validated through the engine (ADR-0012)         | unit: round trips, tampered links rejected                                                              |
+| `game/replay-model.ts` | Positions, move log, lead per move and lead changes for the replay viewer                               | unit: final score matches the engine                                                                    |
+| `game/review.ts`       | Game review: winning chances, grades, summary and wording, from the worker's per-move scores (ADR-0014) | unit: every grade limit, proven results, a whole game with the real search; e2e: review and tour a game |
+| `views/replay.ts`      | Replay viewer: step, play, scrub, move list, share                                                      | e2e: watch, step, share, open on a fresh device                                                         |
+| `board/fit.ts`         | Board size from the height left free on this screen; side layout on short landscape screens             | unit + e2e on four device sizes                                                                         |
+| `ui/device.ts`         | Haptics, screen wake lock, share sheet or clipboard; each one optional                                  | e2e (share via clipboard)                                                                               |
+| `ui/notice.ts`         | Bar with one action: Reload for updates, Undo after a new game (ADR-0013)                               | e2e: undo a new game                                                                                    |
+| `pwa.ts`               | Service worker registration, install button, update bar (vite-plugin-pwa)                               | e2e: offline play after install                                                                         |
 
 ### The game loop
 

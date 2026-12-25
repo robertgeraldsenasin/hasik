@@ -1232,6 +1232,10 @@ export function mountPlay(root: HTMLElement, opts: PlayOptions = {}): () => void
   window.addEventListener('keydown', onKey);
   const onWindowResize = () => resize();
   window.addEventListener('resize', onWindowResize);
+  // The board's numbers are drawn on the canvas: draw them again once the typefaces arrive.
+  void document.fonts?.ready.then(() => {
+    if (canvas.isConnected) resize(true);
+  });
   // Resizing changes the board's height, which the observer would see again in the same
   // frame; doing the work in the next frame keeps the observer out of a loop.
   let resizeFrame = 0;

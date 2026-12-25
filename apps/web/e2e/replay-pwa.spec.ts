@@ -102,6 +102,9 @@ test('installable, and a game keeps working offline', async ({ page, context }) 
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByTestId('status')).toContainText('Your move');
+  // The typefaces come from the cache too.
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('800 20px Alegreya'))).toBe(true);
 
   // The bot runs in a worker loaded from the cache: it still answers. (House 2
   // ends the turn; house 1 would land in the store and give an extra turn.)

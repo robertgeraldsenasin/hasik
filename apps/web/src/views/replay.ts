@@ -147,7 +147,7 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
             : `${opp.name} wins`;
       statusEl.textContent = `${who}, ${f.you}–${f.them}. Shells left in a row go to that row's owner.`;
     } else if (last) {
-      statusEl.textContent = `Move ${index} of ${n}: ${last.who}, ${last.text}.`;
+      statusEl.textContent = `Move ${index} of ${n}: ${last.who}, ${last.text.replaceAll(' · ', ', ')}.`;
     }
     $('near-state').textContent = !s.over && s.toMove === record.human ? 'To move' : '';
     $('far-state').textContent = !s.over && s.toMove === them ? 'To move' : '';
@@ -515,6 +515,10 @@ export function mountReplay(root: HTMLElement, code?: string): () => void {
   ro.observe(wrap);
   const onWindowResize = () => resize();
   window.addEventListener('resize', onWindowResize);
+  // The board's numbers are drawn on the canvas: draw them again once the typefaces arrive.
+  void document.fonts?.ready.then(() => {
+    if (canvas.isConnected) resize(true);
+  });
 
   scene.setCounts(initialState().slots);
   resize(true);
@@ -567,7 +571,7 @@ function template(
     <div class="arena">
       <header class="replay-head">
         <h1>${esc(humanName)} <span class="vs">vs</span> <span lang="tl">${esc(oppName)}</span></h1>
-        <p class="muted" data-testid="replay-summary">${subtitle}${own ? '' : ' · shared replay'}</p>
+        <p class="muted" data-testid="replay-summary">${subtitle}${own ? '' : ', shared replay'}</p>
       </header>
       <div class="seat seat-far">
         <span class="emblem">${emblem(oppId, 30)}</span>

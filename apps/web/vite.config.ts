@@ -30,8 +30,8 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#1d140d',
-        theme_color: '#1d140d',
+        background_color: '#1a110a',
+        theme_color: '#1a110a',
         categories: ['games', 'education'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -51,7 +51,7 @@ export default defineConfig({
       },
       workbox: {
         // Everything the game needs, the bot worker and lazy pages included.
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
         globIgnores: ['data/**'],
         // The leaderboard data changes nightly: fresh when online, cached when not.
         runtimeCaching: [
